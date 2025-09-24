@@ -374,6 +374,35 @@ body {
   border-color: #bbb;
 }
 
+/* LLM工具样式 */
+.llm-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-right: 12px;
+}
+
+.llm-select, .engine-select, .emotion-select {
+  padding: 6px 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: white;
+  color: #636e72;
+  font-size: 12px;
+  min-width: 140px;
+}
+
+.llm-btn {
+  background: linear-gradient(135deg, #6c5ce7, #a29bfe) !important;
+  color: white !important;
+  border-color: #6c5ce7 !important;
+}
+
+.llm-btn:hover {
+  background: linear-gradient(135deg, #5f4fcf, #8b84f0) !important;
+  border-color: #5f4fcf !important;
+}
+
 .main-editor {
   flex: 1;
   border: 1px solid #e1e5e9;

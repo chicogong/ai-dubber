@@ -33,6 +33,18 @@ createApp({
       pitch: 1.0,
       volume: 1.0,
 
+      // MiniMax功能
+      selectedEmotion: 'neutral',
+      emotions: [],
+      selectedModel: 'speech-01-turbo',
+      models: [],
+      selectedEngine: 'minimax',
+
+      // LLM功能
+      llmTemplates: [],
+      selectedLLMTemplate: '',
+      llmProcessing: false,
+
       // 音频管理
       currentAudio: null,
       projectAudios: [],
@@ -73,6 +85,7 @@ createApp({
   methods: {
     async initializeApp() {
       await this.loadVoices();
+      await this.loadLLMTemplates();
       await this.loadProjectAudios();
       this.loadUserPreferences();
       this.selectProject(this.projects[0]);
@@ -120,12 +133,22 @@ createApp({
     async loadVoices() {
       try {
         const response = await axios.get('/api/tts/voices');
-        this.voices = response.data;
+        this.voices = response.data.success ? response.data.data : response.data;
         if (this.voices.length > 0 && !this.selectedVoice) {
           this.selectedVoice = this.voices[0].id;
         }
+        await this.loadMinimaxFeatures();
       } catch (error) {
         this.showNotification('加载音色库失败', 'error');
+      }
+    },
+
+    async loadLLMTemplates() {
+      try {
+        const response = await axios.get('/api/llm/templates');
+        this.llmTemplates = response.data.success ? response.data.data : [];
+      } catch (error) {
+        console.warn('加载LLM模板失败:', error);
       }
     },
 
@@ -134,19 +157,71 @@ createApp({
       this.saveUserPreferences();
     },
 
+    async loadMinimaxFeatures() {
+      try {
+        // 加载情感列表
+        const emotionsResponse = await axios.get('/api/minimax/emotions');
+        this.emotions = emotionsResponse.data.success ? emotionsResponse.data.data : [];
+
+        // 加载模型列表
+        const modelsResponse = await axios.get('/api/minimax/models');
+        this.models = modelsResponse.data.success ? modelsResponse.data.data : [];
+
+        // 默认选择第一个情感和模型
+        if (this.emotions.length > 0) {
+          this.selectedEmotion = this.emotions[0].id;
+        }
+        if (this.models.length > 0) {
+          this.selectedModel = this.models[0].id;
+        }
+      } catch (error) {
+        console.warn('加载MiniMax特性失败:', error);
+      }
+    },
+
+    async processWithLLM() {
+      if (!this.selectedLLMTemplate || !this.text) {
+        this.showNotification('请输入文本并选择处理方式', 'error');
+        return;
+      }
+
+      this.llmProcessing = true;
+      try {
+        const response = await axios.post('/api/llm/process', {
+          text: this.text,
+          type: this.selectedLLMTemplate
+        });
+
+        if (response.data.success) {
+          this.text = response.data.data.processed_text;
+          this.updateCharCount();
+          this.showNotification('AI文本处理完成', 'success');
+        } else {
+          this.showNotification('文本处理失败', 'error');
+        }
+      } catch (error) {
+        this.showNotification('AI处理失败: ' + error.message, 'error');
+      } finally {
+        this.llmProcessing = false;
+      }
+    },
+
     async previewVoice(voiceId) {
       const sampleText = "你好，这是音色预览效果。";
       try {
         const response = await axios.post('/api/tts/generate', {
           text: sampleText,
           voiceId: voiceId,
-          speed: this.speed,
-          pitch: this.pitch,
-          volume: this.volume
+          options: {
+            speed: this.speed,
+            pitch: this.pitch,
+            volume: this.volume,
+            emotion: this.selectedEmotion
+          }
         });
 
         if (response.data.success) {
-          const audio = new Audio(response.data.audioUrl);
+          const audio = new Audio(response.data.data.audioUrl);
           audio.play();
         }
       } catch (error) {
@@ -167,13 +242,16 @@ createApp({
         const response = await axios.post('/api/tts/generate', {
           text: previewText,
           voiceId: this.selectedVoice,
-          speed: this.speed,
-          pitch: this.pitch,
-          volume: this.volume
+          options: {
+            speed: this.speed,
+            pitch: this.pitch,
+            volume: this.volume,
+            emotion: this.selectedEmotion
+          }
         });
 
         if (response.data.success) {
-          const audio = new Audio(response.data.audioUrl);
+          const audio = new Audio(response.data.data.audioUrl);
           audio.play();
           this.showNotification('预览播放中...', 'success');
         }
@@ -300,10 +378,12 @@ createApp({
       const items = validItems.map(item => ({
         text: item.text,
         voiceId: item.voice,
+        engine: this.selectedEngine,
         options: {
           speed: this.speed,
           pitch: this.pitch,
-          volume: this.volume
+          volume: this.volume,
+          emotion: this.selectedEmotion
         }
       }));
 
@@ -311,9 +391,10 @@ createApp({
         const response = await axios.post('/api/tts/batch', { items });
 
         if (response.data.success) {
+          const data = response.data.data;
           this.showNotification(
-            `批量处理完成！成功：${response.data.successful}，失败：${response.data.failed}`,
-            response.data.failed > 0 ? 'error' : 'success'
+            `批量处理完成！成功：${data.successful}，失败：${data.failed}`,
+            data.failed > 0 ? 'error' : 'success'
           );
           this.loadProjectAudios();
         }
@@ -354,9 +435,13 @@ createApp({
           body: JSON.stringify({
             text: text,
             voiceId: this.selectedVoice,
-            speed: this.speed,
-            pitch: this.pitch,
-            volume: this.volume
+            engine: this.selectedEngine,
+            options: {
+              speed: this.speed,
+              pitch: this.pitch,
+              volume: this.volume,
+              emotion: this.selectedEmotion
+            }
           })
         });
 
@@ -415,13 +500,17 @@ createApp({
         const response = await axios.post('/api/tts/generate', {
           text: this.text,
           voiceId: this.selectedVoice,
-          speed: this.speed,
-          pitch: this.pitch,
-          volume: this.volume
+          engine: this.selectedEngine,
+          options: {
+            speed: this.speed,
+            pitch: this.pitch,
+            volume: this.volume,
+            emotion: this.selectedEmotion
+          }
         });
 
         if (response.data.success) {
-          this.currentAudio = response.data;
+          this.currentAudio = response.data.data;
           this.showNotification('配音生成成功！', 'success');
           this.loadProjectAudios();
 

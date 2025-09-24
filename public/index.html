@@ -69,6 +69,23 @@
                     <h3><i class="fas fa-sliders-h"></i> 参数设置</h3>
                     <div class="params-panel">
                         <div class="param-group">
+                            <label>引擎选择</label>
+                            <select v-model="selectedEngine" class="engine-select">
+                                <option value="minimax">MiniMax (推荐)</option>
+                                <option value="default">默认TTS</option>
+                            </select>
+                        </div>
+
+                        <div class="param-group" v-if="selectedEngine === 'minimax'">
+                            <label>情感表达</label>
+                            <select v-model="selectedEmotion" class="emotion-select">
+                                <option v-for="emotion in emotions" :key="emotion.id" :value="emotion.id">
+                                    {{ emotion.name }} - {{ emotion.description }}
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="param-group">
                             <label>语速: {{ speed }}x</label>
                             <input type="range" v-model="speed" min="0.5" max="2" step="0.1" class="param-slider">
                         </div>
@@ -119,6 +136,17 @@
                     <div class="editor-header">
                         <span class="char-counter">{{ charCount }}/5000 字符</span>
                         <div class="editor-actions">
+                            <div class="llm-tools">
+                                <select v-model="selectedLLMTemplate" class="llm-select">
+                                    <option value="">选择AI处理</option>
+                                    <option v-for="template in llmTemplates" :key="template.type" :value="template.type">
+                                        {{ template.name }} - {{ template.description }}
+                                    </option>
+                                </select>
+                                <button class="action-btn llm-btn" @click="processWithLLM" :disabled="!selectedLLMTemplate || !text">
+                                    <i class="fas fa-robot"></i> AI处理
+                                </button>
+                            </div>
                             <button class="action-btn" @click="clearText">
                                 <i class="fas fa-trash"></i> 清空
                             </button>
