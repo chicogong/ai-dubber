@@ -3,19 +3,42 @@ const { createApp } = Vue;
 createApp({
   data() {
     return {
+      // 界面状态
+      mode: 'text', // text, script, batch
+      showHelp: false,
+
+      // 项目管理
+      projects: [
+        { id: 1, name: '新闻播报项目', updated: new Date() },
+        { id: 2, name: '广告配音', updated: new Date(Date.now() - 86400000) }
+      ],
+      currentProject: null,
+
+      // 文本和内容
       text: '',
       charCount: 0,
-      selectedVoice: '',
+      scriptContent: '',
+
+      // 批量处理
+      batchItems: [
+        { text: '', voice: '' }
+      ],
+      batchProcessing: false,
+      batchProgress: 0,
+
+      // 音色和参数
+      selectedVoice: 'female-yuelan-xiaobang-1000003',
+      voices: [],
       speed: 1.0,
       pitch: 1.0,
       volume: 1.0,
-      generating: false,
+
+      // 音频管理
       currentAudio: null,
-      audioHistory: [],
-      voices: [],
-      batchText: '',
-      batchProcessing: false,
-      batchProgress: 0,
+      projectAudios: [],
+      generating: false,
+
+      // 通知系统
       notification: {
         show: false,
         message: '',
@@ -26,135 +49,233 @@ createApp({
 
   computed: {
     canGenerate() {
+      if (this.mode === 'text') {
+        return this.text.trim() && this.selectedVoice;
+      } else if (this.mode === 'batch') {
+        return this.batchItems.some(item => item.text.trim() && item.voice);
+      }
+      return false;
+    },
+
+    canPreview() {
       return this.text.trim() && this.selectedVoice;
     },
 
-    voiceGroups() {
-      const groups = [
-        { label: '女声', voices: [] },
-        { label: '男声', voices: [] }
-      ];
-
-      this.voices.forEach(voice => {
-        if (voice.gender === 'female') {
-          groups[0].voices.push(voice);
-        } else {
-          groups[1].voices.push(voice);
-        }
-      });
-
-      return groups;
+    canProcessBatch() {
+      return this.batchItems.some(item => item.text.trim() && item.voice);
     }
   },
 
   mounted() {
-    this.loadVoices();
-    this.loadHistory();
-    this.loadSavedPreferences();
+    this.initializeApp();
   },
 
   methods: {
+    async initializeApp() {
+      await this.loadVoices();
+      await this.loadProjectAudios();
+      this.loadUserPreferences();
+      this.selectProject(this.projects[0]);
+    },
+
+    // 项目管理
+    selectProject(project) {
+      this.currentProject = project;
+      this.loadProjectAudios();
+    },
+
+    createNewProject() {
+      const name = prompt('请输入项目名称：');
+      if (name) {
+        const newProject = {
+          id: Date.now(),
+          name: name,
+          updated: new Date()
+        };
+        this.projects.unshift(newProject);
+        this.selectProject(newProject);
+        this.showNotification('项目创建成功', 'success');
+      }
+    },
+
+    exportProject() {
+      if (!this.currentProject) {
+        this.showNotification('请先选择一个项目', 'error');
+        return;
+      }
+
+      // 这里可以实现项目导出逻辑
+      this.showNotification('项目导出功能开发中...', 'error');
+    },
+
+    // 模式切换
+    setMode(mode) {
+      this.mode = mode;
+      if (mode === 'batch' && this.batchItems.length === 0) {
+        this.addBatchItem();
+      }
+    },
+
+    // 音色管理
     async loadVoices() {
       try {
         const response = await axios.get('/api/tts/voices');
         this.voices = response.data;
+        if (this.voices.length > 0 && !this.selectedVoice) {
+          this.selectedVoice = this.voices[0].id;
+        }
       } catch (error) {
-        this.showNotification('加载音色列表失败', 'error');
+        this.showNotification('加载音色库失败', 'error');
       }
     },
 
-    async loadHistory() {
+    selectVoice(voiceId) {
+      this.selectedVoice = voiceId;
+      this.saveUserPreferences();
+    },
+
+    async previewVoice(voiceId) {
+      const sampleText = "你好，这是音色预览效果。";
       try {
-        const response = await axios.get('/api/audio/list');
-        this.audioHistory = response.data.files;
+        const response = await axios.post('/api/tts/generate', {
+          text: sampleText,
+          voiceId: voiceId,
+          speed: this.speed,
+          pitch: this.pitch,
+          volume: this.volume
+        });
+
+        if (response.data.success) {
+          const audio = new Audio(response.data.audioUrl);
+          audio.play();
+        }
       } catch (error) {
-        this.showNotification('加载历史记录失败', 'error');
+        this.showNotification('音色预览失败', 'error');
       }
     },
 
-    loadSavedPreferences() {
-      const saved = localStorage.getItem('ttsPreferences');
-      if (saved) {
-        const prefs = JSON.parse(saved);
-        this.selectedVoice = prefs.voice || '';
-        this.speed = prefs.speed || 1.0;
-        this.pitch = prefs.pitch || 1.0;
-        this.volume = prefs.volume || 1.0;
-      }
-    },
-
-    savePreferences() {
-      localStorage.setItem('ttsPreferences', JSON.stringify({
-        voice: this.selectedVoice,
-        speed: this.speed,
-        pitch: this.pitch,
-        volume: this.volume
-      }));
-    },
-
+    // 文本处理
     updateCharCount() {
       this.charCount = this.text.length;
     },
 
-    async generateAudio() {
-      if (!this.canGenerate) return;
+    clearText() {
+      this.text = '';
+      this.charCount = 0;
+    },
 
-      this.generating = true;
-      this.savePreferences();
+    async pasteText() {
+      try {
+        const clipboardText = await navigator.clipboard.readText();
+        this.text = clipboardText;
+        this.updateCharCount();
+        this.showNotification('文本已粘贴', 'success');
+      } catch (error) {
+        this.showNotification('无法访问剪贴板', 'error');
+      }
+    },
+
+    importFile() {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.txt,.docx,.srt';
+      input.onchange = (e) => this.handleFileSelect(e);
+      input.click();
+    },
+
+    // 文件处理
+    handleDrop(event) {
+      event.preventDefault();
+      const files = event.dataTransfer.files;
+      if (files.length > 0) {
+        this.processFile(files[0]);
+      }
+    },
+
+    handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (file) {
+        this.processFile(file);
+      }
+    },
+
+    processFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        this.scriptContent = e.target.result;
+        this.showNotification('文件导入成功', 'success');
+      };
+      reader.onerror = () => {
+        this.showNotification('文件读取失败', 'error');
+      };
+      reader.readAsText(file, 'UTF-8');
+    },
+
+    useScriptContent() {
+      this.text = this.scriptContent;
+      this.updateCharCount();
+      this.setMode('text');
+      this.showNotification('脚本内容已应用', 'success');
+    },
+
+    // 批量处理
+    addBatchItem() {
+      if (this.batchItems.length >= 10) {
+        this.showNotification('最多支持10个批量项目', 'error');
+        return;
+      }
+      this.batchItems.push({ text: '', voice: this.selectedVoice });
+    },
+
+    removeBatchItem(index) {
+      if (this.batchItems.length > 1) {
+        this.batchItems.splice(index, 1);
+      }
+    },
+
+    async previewBatchItem(index) {
+      const item = this.batchItems[index];
+      if (!item.text.trim() || !item.voice) {
+        this.showNotification('请填写文本和选择音色', 'error');
+        return;
+      }
 
       try {
         const response = await axios.post('/api/tts/generate', {
-          text: this.text,
-          voiceId: this.selectedVoice,
-          speed: parseFloat(this.speed),
-          pitch: parseFloat(this.pitch),
-          volume: parseFloat(this.volume)
+          text: item.text,
+          voiceId: item.voice,
+          speed: this.speed,
+          pitch: this.pitch,
+          volume: this.volume
         });
 
         if (response.data.success) {
-          this.currentAudio = response.data;
-          this.showNotification('配音生成成功！', 'success');
-          this.loadHistory();
-
-          setTimeout(() => {
-            const audio = document.querySelector('.audio-control');
-            if (audio) audio.play();
-          }, 500);
+          const audio = new Audio(response.data.audioUrl);
+          audio.play();
         }
       } catch (error) {
-        this.showNotification('生成配音失败：' + (error.response?.data?.details || error.message), 'error');
-      } finally {
-        this.generating = false;
+        this.showNotification('预览失败', 'error');
       }
     },
 
     async processBatch() {
-      if (!this.batchText.trim() || !this.selectedVoice) {
-        this.showNotification('请输入批量文本并选择音色', 'error');
-        return;
-      }
+      const validItems = this.batchItems.filter(item => item.text.trim() && item.voice);
 
-      const lines = this.batchText.split('\n').filter(line => line.trim());
-      if (lines.length === 0) {
-        this.showNotification('请输入有效的文本', 'error');
-        return;
-      }
-
-      if (lines.length > 10) {
-        this.showNotification('批量处理最多支持10条文本', 'error');
+      if (validItems.length === 0) {
+        this.showNotification('没有有效的批量项目', 'error');
         return;
       }
 
       this.batchProcessing = true;
       this.batchProgress = 0;
 
-      const items = lines.map(text => ({
-        text: text.trim(),
-        voiceId: this.selectedVoice,
+      const items = validItems.map(item => ({
+        text: item.text,
+        voiceId: item.voice,
         options: {
-          speed: parseFloat(this.speed),
-          pitch: parseFloat(this.pitch),
-          volume: parseFloat(this.volume)
+          speed: this.speed,
+          pitch: this.pitch,
+          volume: this.volume
         }
       }));
 
@@ -162,9 +283,11 @@ createApp({
         const response = await axios.post('/api/tts/batch', { items });
 
         if (response.data.success) {
-          this.showNotification(`批量处理完成！成功：${response.data.successful}，失败：${response.data.failed}`, 'success');
-          this.loadHistory();
-          this.batchText = '';
+          this.showNotification(
+            `批量处理完成！成功：${response.data.successful}，失败：${response.data.failed}`,
+            response.data.failed > 0 ? 'error' : 'success'
+          );
+          this.loadProjectAudios();
         }
       } catch (error) {
         this.showNotification('批量处理失败：' + error.message, 'error');
@@ -174,27 +297,122 @@ createApp({
       }
     },
 
-    playAudio(item) {
-      const audio = new Audio(item.url);
+    // 音频生成
+    async previewText() {
+      if (!this.canPreview) {
+        this.showNotification('请输入文本并选择音色', 'error');
+        return;
+      }
+
+      // 使用较短的文本进行预览
+      const previewText = this.text.substring(0, 100) + (this.text.length > 100 ? '...' : '');
+
+      try {
+        const response = await axios.post('/api/tts/generate', {
+          text: previewText,
+          voiceId: this.selectedVoice,
+          speed: this.speed,
+          pitch: this.pitch,
+          volume: this.volume
+        });
+
+        if (response.data.success) {
+          const audio = new Audio(response.data.audioUrl);
+          audio.play();
+          this.showNotification('预览播放中...', 'success');
+        }
+      } catch (error) {
+        this.showNotification('预览失败：' + (error.response?.data?.details || error.message), 'error');
+      }
+    },
+
+    async generateAudio() {
+      if (!this.canGenerate) {
+        this.showNotification('请检查输入内容和音色选择', 'error');
+        return;
+      }
+
+      this.generating = true;
+
+      try {
+        if (this.mode === 'text') {
+          await this.generateSingleAudio();
+        } else if (this.mode === 'batch') {
+          await this.processBatch();
+        }
+      } finally {
+        this.generating = false;
+      }
+    },
+
+    async generateSingleAudio() {
+      try {
+        const response = await axios.post('/api/tts/generate', {
+          text: this.text,
+          voiceId: this.selectedVoice,
+          speed: this.speed,
+          pitch: this.pitch,
+          volume: this.volume
+        });
+
+        if (response.data.success) {
+          this.currentAudio = response.data;
+          this.showNotification('配音生成成功！', 'success');
+          this.loadProjectAudios();
+
+          // 自动播放生成的音频
+          setTimeout(() => {
+            const audioElement = document.querySelector('.audio-player');
+            if (audioElement) audioElement.play();
+          }, 500);
+        }
+      } catch (error) {
+        this.showNotification(
+          '生成失败：' + (error.response?.data?.details || error.message),
+          'error'
+        );
+      }
+    },
+
+    // 音频管理
+    async loadProjectAudios() {
+      try {
+        const response = await axios.get('/api/audio/list');
+        this.projectAudios = response.data.files || [];
+      } catch (error) {
+        this.showNotification('加载音频列表失败', 'error');
+      }
+    },
+
+    refreshAudioList() {
+      this.loadProjectAudios();
+      this.showNotification('音频列表已刷新', 'success');
+    },
+
+    playAudio(audioItem) {
+      const audio = new Audio(audioItem.url);
       audio.play();
     },
 
-    downloadAudio(item) {
+    downloadAudio(audioItem) {
       const link = document.createElement('a');
-      link.href = `/api/audio/download/${item.filename}`;
-      link.download = item.filename;
+      link.href = `/api/audio/download/${audioItem.filename}`;
+      link.download = audioItem.filename;
+      document.body.appendChild(link);
       link.click();
+      document.body.removeChild(link);
     },
 
-    async deleteAudio(item) {
+    async deleteAudio(audioItem) {
       if (!confirm('确定删除这个音频文件吗？')) return;
 
       try {
-        await axios.delete(`/api/audio/${item.filename}`);
+        await axios.delete(`/api/audio/${audioItem.filename}`);
         this.showNotification('删除成功', 'success');
-        this.loadHistory();
+        this.loadProjectAudios();
 
-        if (this.currentAudio?.filename === item.filename) {
+        // 如果删除的是当前音频，清除引用
+        if (this.currentAudio?.filename === audioItem.filename) {
           this.currentAudio = null;
         }
       } catch (error) {
@@ -202,28 +420,20 @@ createApp({
       }
     },
 
-    async clearAllHistory() {
-      if (!confirm('确定清空所有历史记录吗？此操作不可恢复！')) return;
+    addToProject(audioItem) {
+      // 这里可以实现添加到项目的逻辑
+      this.showNotification('已添加到当前项目', 'success');
+    },
 
-      try {
-        await axios.delete('/api/audio/clear');
-        this.showNotification('已清空所有记录', 'success');
-        this.audioHistory = [];
-        this.currentAudio = null;
-      } catch (error) {
-        this.showNotification('清空失败', 'error');
+    // 工具方法
+    getAudioTitle(audioItem) {
+      // 从文件名提取有意义的标题
+      const parts = audioItem.filename.split('_');
+      if (parts.length >= 3) {
+        const voiceName = this.getVoiceName(parts.slice(1, -1).join('_'));
+        return `${voiceName} 配音`;
       }
-    },
-
-    refreshHistory() {
-      this.loadHistory();
-      this.showNotification('历史记录已刷新', 'success');
-    },
-
-    clearForm() {
-      this.text = '';
-      this.charCount = 0;
-      this.currentAudio = null;
+      return audioItem.filename;
     },
 
     getVoiceName(voiceId) {
@@ -250,6 +460,29 @@ createApp({
       return date.toLocaleDateString('zh-CN');
     },
 
+    // 用户偏好
+    saveUserPreferences() {
+      const preferences = {
+        voice: this.selectedVoice,
+        speed: this.speed,
+        pitch: this.pitch,
+        volume: this.volume
+      };
+      localStorage.setItem('dubbingPreferences', JSON.stringify(preferences));
+    },
+
+    loadUserPreferences() {
+      const saved = localStorage.getItem('dubbingPreferences');
+      if (saved) {
+        const prefs = JSON.parse(saved);
+        this.selectedVoice = prefs.voice || this.selectedVoice;
+        this.speed = prefs.speed || 1.0;
+        this.pitch = prefs.pitch || 1.0;
+        this.volume = prefs.volume || 1.0;
+      }
+    },
+
+    // 通知系统
     showNotification(message, type = 'success') {
       this.notification = {
         show: true,
@@ -259,7 +492,15 @@ createApp({
 
       setTimeout(() => {
         this.notification.show = false;
-      }, 3000);
+      }, 4000);
     }
+  },
+
+  // 监听参数变化，自动保存用户偏好
+  watch: {
+    speed() { this.saveUserPreferences(); },
+    pitch() { this.saveUserPreferences(); },
+    volume() { this.saveUserPreferences(); },
+    selectedVoice() { this.saveUserPreferences(); }
   }
 }).mount('#app');

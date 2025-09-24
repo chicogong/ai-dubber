@@ -3,137 +3,307 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI配音平台</title>
+    <title>智能配音工作台</title>
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 </head>
 <body>
     <div id="app">
-        <div class="container">
-            <header class="header">
-                <h1>🎙️ AI配音平台</h1>
-                <p class="subtitle">智能文字转语音，多种音色任你选择</p>
-            </header>
+        <!-- 顶部导航栏 -->
+        <nav class="top-nav">
+            <div class="nav-brand">
+                <i class="fas fa-microphone-alt"></i>
+                <span>智能配音工作台</span>
+            </div>
+            <div class="nav-actions">
+                <button class="nav-btn" @click="showHelp = true">
+                    <i class="fas fa-question-circle"></i> 帮助
+                </button>
+                <button class="nav-btn" @click="exportProject">
+                    <i class="fas fa-download"></i> 导出项目
+                </button>
+            </div>
+        </nav>
 
-            <main class="main-content">
-                <div class="left-panel">
-                    <div class="card">
-                        <h2>文本输入</h2>
-                        <div class="form-group">
-                            <textarea
-                                v-model="text"
-                                @input="updateCharCount"
-                                placeholder="请输入要转换的文本内容..."
-                                maxlength="5000"
-                                rows="10"
-                                class="text-input"></textarea>
-                            <div class="char-count">{{ charCount }}/5000</div>
+        <div class="workspace">
+            <!-- 左侧工具面板 -->
+            <aside class="sidebar">
+                <div class="sidebar-section">
+                    <h3><i class="fas fa-folder-open"></i> 我的项目</h3>
+                    <div class="project-list">
+                        <div v-for="project in projects" :key="project.id"
+                             :class="['project-item', { active: currentProject?.id === project.id }]"
+                             @click="selectProject(project)">
+                            <span class="project-name">{{ project.name }}</span>
+                            <span class="project-date">{{ formatDate(project.updated) }}</span>
                         </div>
-
-                        <div class="form-group">
-                            <label>音色选择</label>
-                            <select v-model="selectedVoice" class="voice-select">
-                                <option value="">请选择音色</option>
-                                <optgroup v-for="gender in voiceGroups" :key="gender.label" :label="gender.label">
-                                    <option v-for="voice in gender.voices" :key="voice.id" :value="voice.id">
-                                        {{ voice.name }} - {{ voice.description }}
-                                    </option>
-                                </optgroup>
-                            </select>
-                        </div>
-
-                        <div class="params-group">
-                            <div class="param-item">
-                                <label>语速: {{ speed }}x</label>
-                                <input type="range" v-model="speed" min="0.5" max="2" step="0.1" class="slider">
-                            </div>
-                            <div class="param-item">
-                                <label>音调: {{ pitch }}</label>
-                                <input type="range" v-model="pitch" min="0.5" max="2" step="0.1" class="slider">
-                            </div>
-                            <div class="param-item">
-                                <label>音量: {{ volume }}</label>
-                                <input type="range" v-model="volume" min="0.5" max="1.5" step="0.1" class="slider">
-                            </div>
-                        </div>
-
-                        <div class="action-buttons">
-                            <button @click="generateAudio" :disabled="!canGenerate || generating" class="btn btn-primary">
-                                <span v-if="generating">⏳ 生成中...</span>
-                                <span v-else>🎵 生成配音</span>
-                            </button>
-                            <button @click="clearForm" class="btn btn-secondary">🔄 清空</button>
-                        </div>
+                        <button class="add-project-btn" @click="createNewProject">
+                            <i class="fas fa-plus"></i> 新建项目
+                        </button>
                     </div>
+                </div>
 
-                    <div class="card" v-if="currentAudio">
-                        <h2>当前音频</h2>
-                        <div class="audio-player">
-                            <audio :src="currentAudio.url" controls class="audio-control"></audio>
-                            <div class="audio-info">
-                                <span>文件大小: {{ formatFileSize(currentAudio.size) }}</span>
-                                <span>预估时长: {{ currentAudio.duration }}秒</span>
+                <div class="sidebar-section">
+                    <h3><i class="fas fa-users"></i> 音色库</h3>
+                    <div class="voice-library">
+                        <div v-for="voice in voices" :key="voice.id"
+                             :class="['voice-item', { selected: selectedVoice === voice.id }]"
+                             @click="selectVoice(voice.id)">
+                            <div class="voice-avatar">
+                                <i :class="voice.gender === 'female' ? 'fas fa-female' : 'fas fa-male'"></i>
                             </div>
-                            <button @click="downloadAudio(currentAudio)" class="btn btn-small">⬇️ 下载</button>
+                            <div class="voice-info">
+                                <div class="voice-name">{{ voice.name }}</div>
+                                <div class="voice-desc">{{ voice.description }}</div>
+                            </div>
+                            <button class="voice-play-btn" @click.stop="previewVoice(voice.id)">
+                                <i class="fas fa-play"></i>
+                            </button>
                         </div>
                     </div>
                 </div>
 
-                <div class="right-panel">
-                    <div class="card">
-                        <div class="card-header">
-                            <h2>历史记录</h2>
-                            <button @click="refreshHistory" class="btn btn-small">🔄 刷新</button>
+                <div class="sidebar-section">
+                    <h3><i class="fas fa-sliders-h"></i> 参数设置</h3>
+                    <div class="params-panel">
+                        <div class="param-group">
+                            <label>语速: {{ speed }}x</label>
+                            <input type="range" v-model="speed" min="0.5" max="2" step="0.1" class="param-slider">
                         </div>
-
-                        <div class="history-list" v-if="audioHistory.length > 0">
-                            <div v-for="item in audioHistory" :key="item.filename" class="history-item">
-                                <div class="history-info">
-                                    <div class="history-voice">{{ getVoiceName(item.voiceId) }}</div>
-                                    <div class="history-meta">
-                                        <span>{{ formatDate(item.created) }}</span>
-                                        <span>{{ formatFileSize(item.size) }}</span>
-                                    </div>
-                                </div>
-                                <div class="history-actions">
-                                    <button @click="playAudio(item)" class="btn btn-icon" title="播放">▶️</button>
-                                    <button @click="downloadAudio(item)" class="btn btn-icon" title="下载">⬇️</button>
-                                    <button @click="deleteAudio(item)" class="btn btn-icon btn-danger" title="删除">🗑️</button>
-                                </div>
-                            </div>
+                        <div class="param-group">
+                            <label>音调: {{ pitch }}</label>
+                            <input type="range" v-model="pitch" min="0.5" max="2" step="0.1" class="param-slider">
                         </div>
-                        <div v-else class="empty-state">
-                            暂无历史记录
-                        </div>
-
-                        <div class="history-footer" v-if="audioHistory.length > 0">
-                            <button @click="clearAllHistory" class="btn btn-danger btn-small">清空所有记录</button>
+                        <div class="param-group">
+                            <label>音量: {{ volume }}</label>
+                            <input type="range" v-model="volume" min="0.5" max="1.5" step="0.1" class="param-slider">
                         </div>
                     </div>
+                </div>
+            </aside>
 
-                    <div class="card">
-                        <h2>批量处理</h2>
-                        <div class="batch-section">
-                            <div class="form-group">
-                                <label>批量文本（每行一条）</label>
-                                <textarea
-                                    v-model="batchText"
-                                    placeholder="第一条文本&#10;第二条文本&#10;第三条文本..."
-                                    rows="5"
-                                    class="batch-input"></textarea>
-                            </div>
-                            <button @click="processBatch" :disabled="!batchText || batchProcessing" class="btn btn-primary">
-                                <span v-if="batchProcessing">⏳ 处理中 ({{ batchProgress }}%)</span>
-                                <span v-else>📦 批量生成</span>
+            <!-- 主工作区 -->
+            <main class="main-area">
+                <!-- 工具栏 -->
+                <div class="toolbar">
+                    <div class="toolbar-group">
+                        <button class="tool-btn" :class="{ active: mode === 'text' }" @click="setMode('text')">
+                            <i class="fas fa-keyboard"></i> 文本输入
+                        </button>
+                        <button class="tool-btn" :class="{ active: mode === 'script' }" @click="setMode('script')">
+                            <i class="fas fa-file-alt"></i> 脚本导入
+                        </button>
+                        <button class="tool-btn" :class="{ active: mode === 'batch' }" @click="setMode('batch')">
+                            <i class="fas fa-list"></i> 批量处理
+                        </button>
+                    </div>
+                    <div class="toolbar-group">
+                        <button class="tool-btn" @click="previewText" :disabled="!canPreview">
+                            <i class="fas fa-play"></i> 试听
+                        </button>
+                        <button class="tool-btn primary" @click="generateAudio" :disabled="!canGenerate || generating">
+                            <i class="fas fa-magic"></i>
+                            <span v-if="generating">生成中...</span>
+                            <span v-else>生成配音</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 文本编辑区 -->
+                <div class="editor-area" v-show="mode === 'text'">
+                    <div class="editor-header">
+                        <span class="char-counter">{{ charCount }}/5000 字符</span>
+                        <div class="editor-actions">
+                            <button class="action-btn" @click="clearText">
+                                <i class="fas fa-trash"></i> 清空
+                            </button>
+                            <button class="action-btn" @click="pasteText">
+                                <i class="fas fa-paste"></i> 粘贴
+                            </button>
+                            <button class="action-btn" @click="importFile">
+                                <i class="fas fa-file-import"></i> 导入文件
                             </button>
                         </div>
+                    </div>
+                    <textarea
+                        v-model="text"
+                        @input="updateCharCount"
+                        placeholder="请输入要转换为语音的文本内容...&#10;&#10;提示：&#10;• 支持中英文混读&#10;• 可使用标点符号控制语调停顿&#10;• 建议单次输入不超过1000字以获得最佳效果"
+                        class="main-editor"
+                        maxlength="5000"></textarea>
+                </div>
+
+                <!-- 脚本导入模式 -->
+                <div class="script-area" v-show="mode === 'script'">
+                    <div class="drop-zone" @dragover.prevent @drop="handleDrop">
+                        <i class="fas fa-upload"></i>
+                        <h4>导入脚本文件</h4>
+                        <p>拖拽文件到此处，或点击选择文件</p>
+                        <p class="file-hint">支持 .txt, .docx, .srt 格式，最大 10MB</p>
+                        <input type="file" ref="fileInput" @change="handleFileSelect" accept=".txt,.docx,.srt" style="display: none;">
+                        <button @click="$refs.fileInput.click()" class="upload-btn">选择文件</button>
+                    </div>
+
+                    <div v-if="scriptContent" class="script-preview">
+                        <h4>预览内容</h4>
+                        <div class="script-text">{{ scriptContent }}</div>
+                        <button @click="useScriptContent" class="use-script-btn">使用此内容</button>
+                    </div>
+                </div>
+
+                <!-- 批量处理模式 -->
+                <div class="batch-area" v-show="mode === 'batch'">
+                    <div class="batch-header">
+                        <h4>批量处理列表</h4>
+                        <button @click="addBatchItem" class="add-batch-btn">
+                            <i class="fas fa-plus"></i> 添加条目
+                        </button>
+                    </div>
+                    <div class="batch-list">
+                        <div v-for="(item, index) in batchItems" :key="index" class="batch-item">
+                            <div class="batch-index">{{ index + 1 }}</div>
+                            <textarea
+                                v-model="item.text"
+                                placeholder="输入文本内容..."
+                                class="batch-text"
+                                maxlength="1000"></textarea>
+                            <select v-model="item.voice" class="batch-voice">
+                                <option value="">选择音色</option>
+                                <option v-for="voice in voices" :key="voice.id" :value="voice.id">{{ voice.name }}</option>
+                            </select>
+                            <div class="batch-actions">
+                                <button @click="previewBatchItem(index)" class="preview-btn" title="试听">
+                                    <i class="fas fa-play"></i>
+                                </button>
+                                <button @click="removeBatchItem(index)" class="remove-btn" title="删除">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="batch-actions-bar">
+                        <button @click="processBatch" :disabled="!canProcessBatch || batchProcessing" class="process-batch-btn">
+                            <i class="fas fa-cogs"></i>
+                            <span v-if="batchProcessing">处理中 ({{ batchProgress }}%)</span>
+                            <span v-else>批量生成</span>
+                        </button>
                     </div>
                 </div>
             </main>
 
-            <div v-if="notification.show" :class="['notification', notification.type]">
-                {{ notification.message }}
+            <!-- 右侧面板 -->
+            <aside class="right-panel">
+                <!-- 音频预览区 -->
+                <div class="panel-section" v-if="currentAudio">
+                    <h3><i class="fas fa-volume-up"></i> 音频预览</h3>
+                    <div class="audio-preview">
+                        <div class="audio-info">
+                            <span class="audio-name">{{ currentAudio.filename }}</span>
+                            <span class="audio-meta">{{ formatFileSize(currentAudio.size) }} • {{ currentAudio.duration }}s</span>
+                        </div>
+                        <audio :src="currentAudio.url" controls class="audio-player"></audio>
+                        <div class="audio-actions">
+                            <button @click="downloadAudio(currentAudio)" class="download-btn">
+                                <i class="fas fa-download"></i> 下载
+                            </button>
+                            <button @click="addToProject(currentAudio)" class="add-to-project-btn">
+                                <i class="fas fa-plus"></i> 添加到项目
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 项目音频列表 -->
+                <div class="panel-section">
+                    <div class="section-header">
+                        <h3><i class="fas fa-list"></i> 项目音频</h3>
+                        <button @click="refreshAudioList" class="refresh-btn">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                    <div class="audio-list">
+                        <div v-for="audio in projectAudios" :key="audio.filename" class="audio-item">
+                            <div class="audio-item-info">
+                                <div class="audio-title">{{ getAudioTitle(audio) }}</div>
+                                <div class="audio-details">
+                                    {{ formatDate(audio.created) }} • {{ formatFileSize(audio.size) }}
+                                </div>
+                            </div>
+                            <div class="audio-item-actions">
+                                <button @click="playAudio(audio)" class="play-btn">
+                                    <i class="fas fa-play"></i>
+                                </button>
+                                <button @click="downloadAudio(audio)" class="download-btn">
+                                    <i class="fas fa-download"></i>
+                                </button>
+                                <button @click="deleteAudio(audio)" class="delete-btn">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div v-if="projectAudios.length === 0" class="empty-state">
+                            暂无音频文件
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 使用说明 -->
+                <div class="panel-section">
+                    <h3><i class="fas fa-info-circle"></i> 使用说明</h3>
+                    <div class="help-content">
+                        <div class="help-item">
+                            <strong>1. 选择音色</strong>
+                            <p>从左侧音色库中选择合适的音色</p>
+                        </div>
+                        <div class="help-item">
+                            <strong>2. 调整参数</strong>
+                            <p>根据需要调整语速、音调和音量</p>
+                        </div>
+                        <div class="help-item">
+                            <strong>3. 输入文本</strong>
+                            <p>在编辑器中输入要转换的文本</p>
+                        </div>
+                        <div class="help-item">
+                            <strong>4. 生成配音</strong>
+                            <p>点击生成配音按钮开始转换</p>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- 消息提示 -->
+        <div v-if="notification.show" :class="['notification', notification.type]">
+            <i :class="notification.type === 'success' ? 'fas fa-check-circle' : 'fas fa-exclamation-triangle'"></i>
+            {{ notification.message }}
+        </div>
+
+        <!-- 帮助弹窗 -->
+        <div v-if="showHelp" class="modal-overlay" @click="showHelp = false">
+            <div class="modal-content" @click.stop>
+                <div class="modal-header">
+                    <h3>使用帮助</h3>
+                    <button @click="showHelp = false" class="close-btn">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <h4>功能介绍</h4>
+                    <ul>
+                        <li><strong>文本输入：</strong>直接输入要转换的文本</li>
+                        <li><strong>脚本导入：</strong>支持导入txt、docx、srt格式的脚本文件</li>
+                        <li><strong>批量处理：</strong>同时处理多个文本片段</li>
+                    </ul>
+                    <h4>使用技巧</h4>
+                    <ul>
+                        <li>使用标点符号可以控制语调和停顿</li>
+                        <li>建议单次输入不超过1000字符</li>
+                        <li>可以调整语速、音调和音量参数</li>
+                        <li>支持中英文混读</li>
+                    </ul>
+                </div>
             </div>
         </div>
     </div>
