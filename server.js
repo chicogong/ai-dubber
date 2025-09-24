@@ -9,6 +9,7 @@ const audioRoutes = require('./routes/audio');
 const enginesRoutes = require('./routes/engines');
 const llmRoutes = require('./routes/llm');
 const minimaxRoutes = require('./routes/minimax');
+const editorRoutes = require('./routes/editor');
 const { errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -33,6 +34,7 @@ app.use('/api/audio', audioRoutes);
 app.use('/api/engines', enginesRoutes);
 app.use('/api/llm', llmRoutes);
 app.use('/api/minimax', minimaxRoutes);
+app.use('/api/editor', editorRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({

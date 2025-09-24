@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const ttsEngineManager = require('../controllers/ttsEngineManager');
+const llmStreamController = require('../controllers/llmStreamController');
 
 router.get('/templates', (req, res) => {
   try {
@@ -189,6 +190,35 @@ router.post('/batch', async (req, res) => {
       data: null
     });
   }
+});
+
+// 流式传输路由
+router.post('/stream/generate', async (req, res) => {
+  const { prompt, options = {} } = req.body;
+
+  if (!prompt) {
+    return res.status(200).json({
+      code: 400,
+      msg: '缺少必需字段：prompt',
+      data: null
+    });
+  }
+
+  await llmStreamController.streamGenerate(prompt, res, options);
+});
+
+router.post('/stream/process', async (req, res) => {
+  const { text, type, options = {} } = req.body;
+
+  if (!text || !type) {
+    return res.status(200).json({
+      code: 400,
+      msg: '缺少必需字段：text, type',
+      data: null
+    });
+  }
+
+  await llmStreamController.streamProcess(text, type, res, options);
 });
 
 module.exports = router;

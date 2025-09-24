@@ -18,12 +18,14 @@ router.get('/list', (req, res) => {
     }
 
     const audioFiles = files
-      .filter(file => file.endsWith('.wav'))
+      .filter(file => file.endsWith('.wav') || file.endsWith('.mp3'))
       .map(file => {
         const filepath = path.join(audioDir, file);
         const stats = fs.statSync(filepath);
 
-        const parts = file.replace('.wav', '').split('_');
+        const extension = path.extname(file);
+        const basename = file.replace(extension, '');
+        const parts = basename.split('_');
         const voiceId = parts.slice(1, -1).join('_');
         const timestamp = parseInt(parts[parts.length - 1]);
 
@@ -35,7 +37,8 @@ router.get('/list', (req, res) => {
           created: stats.birthtime,
           timestamp: timestamp,
           voiceId: voiceId,
-          duration: estimateDuration(stats.size)
+          format: extension.replace('.', ''),
+          duration: estimateDuration(stats.size, extension === '.mp3' ? 'mp3' : 'wav')
         };
       })
       .sort((a, b) => b.created - a.created);
@@ -62,7 +65,7 @@ router.delete('/:filename', (req, res) => {
   const filename = req.params.filename;
   const filepath = path.join(__dirname, '..', 'audio', filename);
 
-  if (!filename.endsWith('.wav')) {
+  if (!filename.endsWith('.wav') && !filename.endsWith('.mp3')) {
     return res.status(200).json({
       code: 400,
       msg: '无效的文件类型',
@@ -98,7 +101,7 @@ router.get('/download/:filename', (req, res) => {
   const filename = req.params.filename;
   const filepath = path.join(__dirname, '..', 'audio', filename);
 
-  if (!filename.endsWith('.wav')) {
+  if (!filename.endsWith('.wav') && !filename.endsWith('.mp3')) {
     return res.status(200).json({
       code: 400,
       msg: '无效的文件类型',
@@ -129,11 +132,11 @@ router.delete('/clear', (_req, res) => {
       });
     }
 
-    const wavFiles = files.filter(file => file.endsWith('.wav'));
+    const audioFiles = files.filter(file => file.endsWith('.wav') || file.endsWith('.mp3'));
     let deleted = 0;
     let failed = 0;
 
-    wavFiles.forEach(file => {
+    audioFiles.forEach(file => {
       try {
         fs.unlinkSync(path.join(audioDir, file));
         deleted++;
@@ -160,8 +163,14 @@ function formatFileSize(bytes) {
   return Math.round(bytes / 1048576 * 10) / 10 + ' MB';
 }
 
-function estimateDuration(fileSize) {
-  return Math.round(fileSize / (24000 * 2) * 10) / 10;
+function estimateDuration(fileSize, format = 'wav') {
+  if (format === 'mp3') {
+    // MP3 at 128kbps ≈ 16KB/s
+    return Math.round(fileSize / 16000 * 10) / 10;
+  } else {
+    // WAV at 24kHz, 16bit, mono
+    return Math.round(fileSize / (24000 * 2) * 10) / 10;
+  }
 }
 
 module.exports = router;
