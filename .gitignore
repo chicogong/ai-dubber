@@ -1,0 +1,11 @@
+node_modules/
+.env
+.DS_Store
+uploads/*
+audio/*
+!uploads/.gitkeep
+!audio/.gitkeep
+*.log
+.vscode/
+CLAUDE.md 
+.claude/

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI配音平台</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <div class="container">
+            <header class="header">
+                <h1>🎙️ AI配音平台</h1>
+                <p class="subtitle">智能文字转语音，多种音色任你选择</p>
+            </header>
+
+            <main class="main-content">
+                <div class="left-panel">
+                    <div class="card">
+                        <h2>文本输入</h2>
+                        <div class="form-group">
+                            <textarea
+                                v-model="text"
+                                @input="updateCharCount"
+                                placeholder="请输入要转换的文本内容..."
+                                maxlength="5000"
+                                rows="10"
+                                class="text-input"></textarea>
+                            <div class="char-count">{{ charCount }}/5000</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>音色选择</label>
+                            <select v-model="selectedVoice" class="voice-select">
+                                <option value="">请选择音色</option>
+                                <optgroup v-for="gender in voiceGroups" :key="gender.label" :label="gender.label">
+                                    <option v-for="voice in gender.voices" :key="voice.id" :value="voice.id">
+                                        {{ voice.name }} - {{ voice.description }}
+                                    </option>
+                                </optgroup>
+                            </select>
+                        </div>
+
+                        <div class="params-group">
+                            <div class="param-item">
+                                <label>语速: {{ speed }}x</label>
+                                <input type="range" v-model="speed" min="0.5" max="2" step="0.1" class="slider">
+                            </div>
+                            <div class="param-item">
+                                <label>音调: {{ pitch }}</label>
+                                <input type="range" v-model="pitch" min="0.5" max="2" step="0.1" class="slider">
+                            </div>
+                            <div class="param-item">
+                                <label>音量: {{ volume }}</label>
+                                <input type="range" v-model="volume" min="0.5" max="1.5" step="0.1" class="slider">
+                            </div>
+                        </div>
+
+                        <div class="action-buttons">
+                            <button @click="generateAudio" :disabled="!canGenerate || generating" class="btn btn-primary">
+                                <span v-if="generating">⏳ 生成中...</span>
+                                <span v-else>🎵 生成配音</span>
+                            </button>
+                            <button @click="clearForm" class="btn btn-secondary">🔄 清空</button>
+                        </div>
+                    </div>
+
+                    <div class="card" v-if="currentAudio">
+                        <h2>当前音频</h2>
+                        <div class="audio-player">
+                            <audio :src="currentAudio.url" controls class="audio-control"></audio>
+                            <div class="audio-info">
+                                <span>文件大小: {{ formatFileSize(currentAudio.size) }}</span>
+                                <span>预估时长: {{ currentAudio.duration }}秒</span>
+                            </div>
+                            <button @click="downloadAudio(currentAudio)" class="btn btn-small">⬇️ 下载</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="right-panel">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>历史记录</h2>
+                            <button @click="refreshHistory" class="btn btn-small">🔄 刷新</button>
+                        </div>
+
+                        <div class="history-list" v-if="audioHistory.length > 0">
+                            <div v-for="item in audioHistory" :key="item.filename" class="history-item">
+                                <div class="history-info">
+                                    <div class="history-voice">{{ getVoiceName(item.voiceId) }}</div>
+                                    <div class="history-meta">
+                                        <span>{{ formatDate(item.created) }}</span>
+                                        <span>{{ formatFileSize(item.size) }}</span>
+                                    </div>
+                                </div>
+                                <div class="history-actions">
+                                    <button @click="playAudio(item)" class="btn btn-icon" title="播放">▶️</button>
+                                    <button @click="downloadAudio(item)" class="btn btn-icon" title="下载">⬇️</button>
+                                    <button @click="deleteAudio(item)" class="btn btn-icon btn-danger" title="删除">🗑️</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else class="empty-state">
+                            暂无历史记录
+                        </div>
+
+                        <div class="history-footer" v-if="audioHistory.length > 0">
+                            <button @click="clearAllHistory" class="btn btn-danger btn-small">清空所有记录</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h2>批量处理</h2>
+                        <div class="batch-section">
+                            <div class="form-group">
+                                <label>批量文本（每行一条）</label>
+                                <textarea
+                                    v-model="batchText"
+                                    placeholder="第一条文本&#10;第二条文本&#10;第三条文本..."
+                                    rows="5"
+                                    class="batch-input"></textarea>
+                            </div>
+                            <button @click="processBatch" :disabled="!batchText || batchProcessing" class="btn btn-primary">
+                                <span v-if="batchProcessing">⏳ 处理中 ({{ batchProgress }}%)</span>
+                                <span v-else>📦 批量生成</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <div v-if="notification.show" :class="['notification', notification.type]">
+                {{ notification.message }}
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>
