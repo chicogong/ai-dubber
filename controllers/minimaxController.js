@@ -2,6 +2,7 @@ const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
+const logger = require('../utils/logger');
 
 const MINIMAX_BASE_URL = process.env.MINIMAX_TTS_API_URL || 'https://api.minimaxi.com/v1/t2a_v2';
 const MINIMAX_API_KEY = process.env.MINIMAX_TTS_API_KEY;
@@ -44,6 +45,13 @@ class MiniMaxController {
     const requestId = uuidv4();
     const outputFilename = `minimax_${voiceId.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.mp3`;
     const outputPath = path.join('audio', outputFilename);
+
+    logger.info('MiniMax TTS请求开始', {
+      voiceId,
+      textLength: text.length,
+      options,
+      requestId
+    });
 
     try {
       const requestBody = {
@@ -266,10 +274,7 @@ class MiniMaxController {
   // 获取支持的模型列表
   getModels() {
     return [
-      { id: 'speech-01-turbo', name: 'Speech-01-Turbo', description: '快速生成，性能出色' },
-      { id: 'speech-01-hd', name: 'Speech-01-HD', description: '高音质，复刻相似度高' },
-      { id: 'speech-02-turbo', name: 'Speech-02-Turbo', description: '韵律稳定，小语种能力强' },
-      { id: 'speech-02-hd', name: 'Speech-02-HD', description: '韵律、稳定性、复刻相似度突出' }
+      { id: 'speech-01-turbo', name: 'Speech-01-Turbo', description: '快速生成，性能出色' }
     ];
   }
 

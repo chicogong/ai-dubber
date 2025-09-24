@@ -27,7 +27,7 @@ createApp({
       batchProgress: 0,
 
       // 音色和参数
-      selectedVoice: 'female-yuelan-xiaobang-1000003',
+      selectedVoice: 'male-qn-qingse',
       voices: [],
       speed: 1.0,
       pitch: 1.0,
@@ -186,20 +186,73 @@ createApp({
       }
 
       this.llmProcessing = true;
+      this.showNotification('AI正在处理文本...', 'info');
+
+      // 保存原始文本
+      const originalText = this.text;
+
       try {
-        const response = await axios.post('/api/llm/process', {
-          text: this.text,
-          type: this.selectedLLMTemplate
+        const response = await fetch('/api/llm/process/stream', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            text: originalText,
+            type: this.selectedLLMTemplate
+          })
         });
 
-        if (response.data.success) {
-          this.text = response.data.data.processed_text;
-          this.updateCharCount();
-          this.showNotification('AI文本处理完成', 'success');
-        } else {
-          this.showNotification('文本处理失败', 'error');
+        if (!response.ok) {
+          throw new Error('Stream request failed');
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+
+        // 清空文本框准备显示流式内容
+        this.text = '';
+
+        let buffer = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const data = line.slice(6);
+              if (data === '[DONE]') {
+                break;
+              }
+
+              try {
+                const parsed = JSON.parse(data);
+                if (parsed.type === 'start') {
+                  this.showNotification(parsed.message, 'info');
+                } else if (parsed.type === 'delta') {
+                  // 实时显示流式内容
+                  this.text = parsed.fullText;
+                  this.updateCharCount();
+                } else if (parsed.type === 'complete') {
+                  this.text = parsed.data.processed_text;
+                  this.updateCharCount();
+                  this.showNotification('AI文本处理完成', 'success');
+                } else if (parsed.type === 'error') {
+                  this.text = originalText; // 恢复原始文本
+                  this.showNotification('处理失败: ' + parsed.error, 'error');
+                }
+              } catch (e) {
+                console.warn('Failed to parse SSE data:', data);
+              }
+            }
+          }
         }
       } catch (error) {
+        this.text = originalText; // 恢复原始文本
         this.showNotification('AI处理失败: ' + error.message, 'error');
       } finally {
         this.llmProcessing = false;

@@ -19,7 +19,7 @@ class TTSEngineManager {
       }
     };
 
-    this.defaultEngine = 'minimax'; // 优先使用MiniMax
+    this.defaultEngine = 'minimax';
   }
 
   // 获取引擎控制器

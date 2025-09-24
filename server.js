@@ -18,9 +18,6 @@ app.use(express.json());
 app.use(express.static('public'));
 app.use('/audio', express.static('audio'));
 
-app.get('/API.md', (req, res) => {
-  res.sendFile(path.join(__dirname, 'API.md'));
-});
 
 if (!fs.existsSync('audio')) {
   fs.mkdirSync('audio');
@@ -55,5 +52,4 @@ app.listen(PORT, () => {
   console.log(`🎯 MiniMax TTS API: ${process.env.MINIMAX_TTS_API_URL}`);
   console.log(`🤖 LLM API: ${process.env.LLM_BASE_API_URL}`);
   console.log(`📁 音频目录: ${path.join(__dirname, 'audio')}`);
-  console.log(`📋 API文档: http://localhost:${PORT}/API.md`);
 });
