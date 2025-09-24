@@ -154,6 +154,34 @@ createApp({
       }
     },
 
+    // 快速预览（传统方式）
+    async generateQuickPreview() {
+      if (!this.canPreview) {
+        this.showNotification('请输入文本并选择音色', 'error');
+        return;
+      }
+
+      const previewText = this.text.substring(0, 100) + (this.text.length > 100 ? '...' : '');
+
+      try {
+        const response = await axios.post('/api/tts/generate', {
+          text: previewText,
+          voiceId: this.selectedVoice,
+          speed: this.speed,
+          pitch: this.pitch,
+          volume: this.volume
+        });
+
+        if (response.data.success) {
+          const audio = new Audio(response.data.audioUrl);
+          audio.play();
+          this.showNotification('预览播放中...', 'success');
+        }
+      } catch (error) {
+        this.showNotification('预览失败：' + (error.response?.data?.details || error.message), 'error');
+      }
+    },
+
     // 文本处理
     updateCharCount() {
       this.charCount = this.text.length;
@@ -308,21 +336,58 @@ createApp({
       const previewText = this.text.substring(0, 100) + (this.text.length > 100 ? '...' : '');
 
       try {
-        const response = await axios.post('/api/tts/generate', {
-          text: previewText,
-          voiceId: this.selectedVoice,
-          speed: this.speed,
-          pitch: this.pitch,
-          volume: this.volume
+        this.showNotification('开始实时预览...', 'success');
+        await this.streamAudio(previewText);
+      } catch (error) {
+        this.showNotification('预览失败：' + error.message, 'error');
+      }
+    },
+
+    // 流式音频播放
+    async streamAudio(text) {
+      try {
+        const response = await fetch('/api/tts/stream', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            text: text,
+            voiceId: this.selectedVoice,
+            speed: this.speed,
+            pitch: this.pitch,
+            volume: this.volume
+          })
         });
 
-        if (response.data.success) {
-          const audio = new Audio(response.data.audioUrl);
-          audio.play();
-          this.showNotification('预览播放中...', 'success');
+        if (!response.ok) {
+          throw new Error('Stream request failed');
         }
+
+        // 创建一个临时的音频URL并播放
+        const audioBlob = await response.blob();
+        const audioUrl = URL.createObjectURL(audioBlob);
+        const audio = new Audio(audioUrl);
+
+        audio.addEventListener('loadstart', () => {
+          this.showNotification('开始播放流式音频...', 'success');
+        });
+
+        audio.addEventListener('ended', () => {
+          URL.revokeObjectURL(audioUrl); // 清理内存
+          this.showNotification('流式播放完成', 'success');
+        });
+
+        audio.addEventListener('error', () => {
+          URL.revokeObjectURL(audioUrl);
+          this.showNotification('播放失败', 'error');
+        });
+
+        audio.play();
+
       } catch (error) {
-        this.showNotification('预览失败：' + (error.response?.data?.details || error.message), 'error');
+        console.error('Stream audio error:', error);
+        throw error;
       }
     },
 

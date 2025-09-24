@@ -33,20 +33,24 @@ router.post('/generate', async (req, res) => {
 });
 
 router.post('/stream', async (req, res) => {
-  const { text, voiceId } = req.body;
+  const { text, voiceId, speed, pitch, volume } = req.body;
 
   if (!text || !voiceId) {
     return res.status(400).json({ error: 'Text and voiceId are required' });
   }
 
   try {
-    await ttsController.streamTTS(text, voiceId, res);
+    await ttsController.streamTTS(text, voiceId, res, {
+      speed, pitch, volume
+    });
   } catch (error) {
     console.error('TTS Stream Error:', error);
-    res.status(500).json({
-      error: 'Failed to stream audio',
-      details: error.message
-    });
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: 'Failed to stream audio',
+        details: error.message
+      });
+    }
   }
 });
 

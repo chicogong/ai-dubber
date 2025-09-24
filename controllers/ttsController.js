@@ -74,7 +74,8 @@ class TTSController {
     }
   }
 
-  async streamTTS(text, voiceId, res) {
+  async streamTTS(text, voiceId, res, options = {}) {
+    const { speed = 1.0, pitch = 1.0, volume = 1.0 } = options;
     const requestId = uuidv4();
 
     try {
@@ -83,7 +84,10 @@ class TTSController {
         {
           voice_id: voiceId,
           text: text,
-          sdkappid: TTS_SDKAPPID
+          sdkappid: TTS_SDKAPPID,
+          speed: speed,
+          pitch: pitch,
+          volume: volume
         },
         {
           headers: {
@@ -97,14 +101,34 @@ class TTSController {
         }
       );
 
+      // 获取响应头信息
+      const sampleRate = response.headers['x-sample-rate'] || '24000';
+
       res.set({
         'Content-Type': 'audio/wav',
         'X-Request-Id': requestId,
+        'X-Sample-Rate': sampleRate,
         'Cache-Control': 'no-cache',
-        'Transfer-Encoding': 'chunked'
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Expose-Headers': 'X-Request-Id,X-Sample-Rate'
       });
 
-      response.data.pipe(res);
+      // 流式传输PCM数据
+      response.data.on('data', (chunk) => {
+        res.write(chunk);
+      });
+
+      response.data.on('end', () => {
+        res.end();
+      });
+
+      response.data.on('error', (error) => {
+        console.error('Stream error:', error);
+        if (!res.headersSent) {
+          res.status(500).end();
+        }
+      });
+
     } catch (error) {
       throw new Error(`TTS streaming failed: ${error.message}`);
     }
