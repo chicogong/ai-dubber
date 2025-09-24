@@ -83,7 +83,7 @@ class LLMController {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${LLM_API_KEY}`
           },
-          timeout: 60000
+          timeout: 120000
         }
       );
 
@@ -163,7 +163,7 @@ class LLMController {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${LLM_API_KEY}`
           },
-          timeout: 60000
+          timeout: 120000
         }
       );
 

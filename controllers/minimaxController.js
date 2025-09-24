@@ -2,7 +2,7 @@ const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
-const logger = require('../utils/logger');
+// 移除logger依赖，使用console直接输出
 
 const MINIMAX_BASE_URL = process.env.MINIMAX_TTS_API_URL || 'https://api.minimaxi.com/v1/t2a_v2';
 const MINIMAX_API_KEY = process.env.MINIMAX_TTS_API_KEY;
@@ -46,12 +46,7 @@ class MiniMaxController {
     const outputFilename = `minimax_${voiceId.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.mp3`;
     const outputPath = path.join('audio', outputFilename);
 
-    logger.info('MiniMax TTS请求开始', {
-      voiceId,
-      textLength: text.length,
-      options,
-      requestId
-    });
+    console.log(`MiniMax TTS请求开始 - 音色:${voiceId}, 文本长度:${text.length}, 请求ID:${requestId}`);
 
     try {
       const requestBody = {
@@ -186,8 +181,11 @@ class MiniMaxController {
 
         for (const line of lines) {
           if (line.startsWith('data:')) {
+            const jsonStr = line.substring(5).trim();
+            if (jsonStr === '[DONE]' || jsonStr === '') continue;
+
             try {
-              const jsonData = JSON.parse(line.substring(5));
+              const jsonData = JSON.parse(jsonStr);
 
               if (jsonData.data && jsonData.data.audio) {
                 const audioHex = jsonData.data.audio;
@@ -196,7 +194,10 @@ class MiniMaxController {
                 res.write(audioBuffer);
               }
             } catch (parseError) {
-              console.error('Error parsing streaming data:', parseError);
+              // 忽略空行或不完整的JSON
+              if (jsonStr.length > 0) {
+                console.warn('Skipping invalid JSON chunk:', jsonStr.substring(0, 50));
+              }
             }
           }
         }

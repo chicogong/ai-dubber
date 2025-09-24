@@ -9,6 +9,7 @@ const audioRoutes = require('./routes/audio');
 const enginesRoutes = require('./routes/engines');
 const llmRoutes = require('./routes/llm');
 const minimaxRoutes = require('./routes/minimax');
+const { errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -35,15 +36,28 @@ app.use('/api/minimax', minimaxRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({
-    status: 'healthy',
-    timestamp: new Date().toISOString(),
-    version: '1.0.0'
+    code: 200,
+    msg: '系统健康检查成功',
+    data: {
+      status: 'healthy',
+      timestamp: new Date().toISOString(),
+      version: '1.0.0'
+    }
   });
 });
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
+
+// 404错误处理
+app.use('*', (req, res, next) => {
+  const { AppError } = require('./middleware/errorHandler');
+  next(new AppError(`路径 ${req.originalUrl} 不存在`, 404));
+});
+
+// 统一错误处理中间件
+app.use(errorHandler);
 
 app.listen(PORT, () => {
   console.log(`🚀 AI配音平台已启动`);

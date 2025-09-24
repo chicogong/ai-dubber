@@ -10,7 +10,11 @@ router.get('/list', (req, res) => {
 
   fs.readdir(audioDir, (err, files) => {
     if (err) {
-      return res.status(500).json({ error: 'Failed to list audio files' });
+      return res.status(200).json({
+        code: 500,
+        msg: '读取音频文件列表失败',
+        data: null
+      });
     }
 
     const audioFiles = files
@@ -38,13 +42,17 @@ router.get('/list', (req, res) => {
 
     const paginatedFiles = audioFiles.slice(offset, offset + limit);
 
-    res.json({
-      files: paginatedFiles,
-      pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        total: audioFiles.length,
-        totalPages: Math.ceil(audioFiles.length / limit)
+    res.status(200).json({
+      code: 200,
+      msg: '获取音频列表成功',
+      data: {
+        files: paginatedFiles,
+        pagination: {
+          page: parseInt(page),
+          limit: parseInt(limit),
+          total: audioFiles.length,
+          totalPages: Math.ceil(audioFiles.length / limit)
+        }
       }
     });
   });
@@ -55,18 +63,34 @@ router.delete('/:filename', (req, res) => {
   const filepath = path.join(__dirname, '..', 'audio', filename);
 
   if (!filename.endsWith('.wav')) {
-    return res.status(400).json({ error: 'Invalid file type' });
+    return res.status(200).json({
+      code: 400,
+      msg: '无效的文件类型',
+      data: null
+    });
   }
 
   if (!fs.existsSync(filepath)) {
-    return res.status(404).json({ error: 'File not found' });
+    return res.status(200).json({
+      code: 404,
+      msg: '文件不存在',
+      data: null
+    });
   }
 
   fs.unlink(filepath, (err) => {
     if (err) {
-      return res.status(500).json({ error: 'Failed to delete file' });
+      return res.status(200).json({
+        code: 500,
+        msg: '删除文件失败',
+        data: null
+      });
     }
-    res.json({ success: true, message: 'File deleted successfully' });
+    res.status(200).json({
+      code: 200,
+      msg: '文件删除成功',
+      data: null
+    });
   });
 });
 
@@ -75,11 +99,19 @@ router.get('/download/:filename', (req, res) => {
   const filepath = path.join(__dirname, '..', 'audio', filename);
 
   if (!filename.endsWith('.wav')) {
-    return res.status(400).json({ error: 'Invalid file type' });
+    return res.status(200).json({
+      code: 400,
+      msg: '无效的文件类型',
+      data: null
+    });
   }
 
   if (!fs.existsSync(filepath)) {
-    return res.status(404).json({ error: 'File not found' });
+    return res.status(200).json({
+      code: 404,
+      msg: '文件不存在',
+      data: null
+    });
   }
 
   res.download(filepath, filename);
@@ -90,7 +122,11 @@ router.delete('/clear', (_req, res) => {
 
   fs.readdir(audioDir, (err, files) => {
     if (err) {
-      return res.status(500).json({ error: 'Failed to read directory' });
+      return res.status(200).json({
+        code: 500,
+        msg: '读取目录失败',
+        data: null
+      });
     }
 
     const wavFiles = files.filter(file => file.endsWith('.wav'));
@@ -106,11 +142,14 @@ router.delete('/clear', (_req, res) => {
       }
     });
 
-    res.json({
-      success: true,
-      deleted,
-      failed,
-      total: wavFiles.length
+    res.status(200).json({
+      code: 200,
+      msg: '批量清理完成',
+      data: {
+        deleted,
+        failed,
+        total: wavFiles.length
+      }
     });
   });
 });

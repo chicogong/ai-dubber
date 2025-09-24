@@ -5,14 +5,16 @@ const ttsEngineManager = require('../controllers/ttsEngineManager');
 router.get('/templates', (req, res) => {
   try {
     const templates = ttsEngineManager.getLLMTemplates();
-    res.json({
-      success: true,
+    res.status(200).json({
+      code: 200,
+      msg: '获取LLM模板成功',
       data: templates
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
+    res.status(200).json({
+      code: 500,
+      msg: error.message,
+      data: null
     });
   }
 });
@@ -22,21 +24,24 @@ router.post('/process', async (req, res) => {
     const { text, type, options = {} } = req.body;
 
     if (!text || !type) {
-      return res.status(400).json({
-        success: false,
-        error: 'Missing required fields: text, type'
+      return res.status(200).json({
+        code: 400,
+        msg: '缺少必需字段：text, type',
+        data: null
       });
     }
 
     const result = await ttsEngineManager.processText(text, type, options);
-    res.json({
-      success: true,
+    res.status(200).json({
+      code: 200,
+      msg: 'LLM处理成功',
       data: result
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
+    res.status(200).json({
+      code: 500,
+      msg: error.message,
+      data: null
     });
   }
 });
@@ -47,9 +52,10 @@ router.post('/process/stream', async (req, res) => {
     const { text, type, options = {} } = req.body;
 
     if (!text || !type) {
-      return res.status(400).json({
-        success: false,
-        error: 'Missing required fields: text, type'
+      return res.status(200).json({
+        code: 400,
+        msg: '缺少必需字段：text, type',
+        data: null
       });
     }
 
@@ -118,9 +124,10 @@ router.post('/process/stream', async (req, res) => {
       res.end();
     }
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
+    res.status(200).json({
+      code: 500,
+      msg: error.message,
+      data: null
     });
   }
 });
@@ -130,21 +137,24 @@ router.post('/generate', async (req, res) => {
     const { prompt, options = {} } = req.body;
 
     if (!prompt) {
-      return res.status(400).json({
-        success: false,
-        error: 'Missing required field: prompt'
+      return res.status(200).json({
+        code: 400,
+        msg: '缺少必需字段：prompt',
+        data: null
       });
     }
 
     const result = await ttsEngineManager.generateContent(prompt, options);
-    res.json({
-      success: true,
+    res.status(200).json({
+      code: 200,
+      msg: 'LLM生成成功',
       data: result
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
+    res.status(200).json({
+      code: 500,
+      msg: error.message,
+      data: null
     });
   }
 });
@@ -154,9 +164,10 @@ router.post('/batch', async (req, res) => {
     const { items } = req.body;
 
     if (!items || !Array.isArray(items)) {
-      return res.status(400).json({
-        success: false,
-        error: 'Missing required field: items (array)'
+      return res.status(200).json({
+        code: 400,
+        msg: '缺少必需字段：items（数组）',
+        data: null
       });
     }
 
@@ -166,14 +177,16 @@ router.post('/batch', async (req, res) => {
     };
 
     const results = await ttsEngineManager.batchProcessText(items, progressCallback);
-    res.json({
-      success: true,
+    res.status(200).json({
+      code: 200,
+      msg: 'LLM批量处理成功',
       data: results
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
+    res.status(200).json({
+      code: 500,
+      msg: error.message,
+      data: null
     });
   }
 });

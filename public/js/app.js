@@ -83,6 +83,15 @@ createApp({
   },
 
   methods: {
+    // API响应统一处理函数
+    handleApiResponse(response) {
+      return {
+        success: response.data.code === 200,
+        data: response.data.data,
+        msg: response.data.msg
+      };
+    },
+
     async initializeApp() {
       await this.loadVoices();
       await this.loadLLMTemplates();
@@ -133,22 +142,34 @@ createApp({
     async loadVoices() {
       try {
         const response = await axios.get('/api/tts/voices');
-        this.voices = response.data.success ? response.data.data : response.data;
-        if (this.voices.length > 0 && !this.selectedVoice) {
-          this.selectedVoice = this.voices[0].id;
+        const result = this.handleApiResponse(response);
+        if (result.success) {
+          this.voices = result.data;
+          if (this.voices.length > 0 && !this.selectedVoice) {
+            this.selectedVoice = this.voices[0].id;
+          }
+          await this.loadMinimaxFeatures();
+        } else {
+          throw new Error(result.msg || '加载音色库失败');
         }
-        await this.loadMinimaxFeatures();
       } catch (error) {
-        this.showNotification('加载音色库失败', 'error');
+        this.showNotification('加载音色库失败: ' + error.message, 'error');
       }
     },
 
     async loadLLMTemplates() {
       try {
         const response = await axios.get('/api/llm/templates');
-        this.llmTemplates = response.data.success ? response.data.data : [];
+        const result = this.handleApiResponse(response);
+        if (result.success) {
+          this.llmTemplates = result.data;
+        } else {
+          this.llmTemplates = [];
+          console.warn('加载LLM模板失败:', result.msg);
+        }
       } catch (error) {
         console.warn('加载LLM模板失败:', error);
+        this.llmTemplates = [];
       }
     },
 
@@ -161,11 +182,21 @@ createApp({
       try {
         // 加载情感列表
         const emotionsResponse = await axios.get('/api/minimax/emotions');
-        this.emotions = emotionsResponse.data.success ? emotionsResponse.data.data : [];
+        const emotionsResult = this.handleApiResponse(emotionsResponse);
+        if (emotionsResult.success) {
+          this.emotions = emotionsResult.data;
+        } else {
+          this.emotions = [];
+        }
 
         // 加载模型列表
         const modelsResponse = await axios.get('/api/minimax/models');
-        this.models = modelsResponse.data.success ? modelsResponse.data.data : [];
+        const modelsResult = this.handleApiResponse(modelsResponse);
+        if (modelsResult.success) {
+          this.models = modelsResult.data;
+        } else {
+          this.models = [];
+        }
 
         // 默认选择第一个情感和模型
         if (this.emotions.length > 0) {
@@ -214,20 +245,24 @@ createApp({
         this.text = '';
 
         let buffer = '';
+        let isComplete = false;
+
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
 
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
-          buffer = lines.pop();
+          buffer = lines.pop() || '';
 
           for (const line of lines) {
             if (line.startsWith('data: ')) {
-              const data = line.slice(6);
+              const data = line.slice(6).trim();
               if (data === '[DONE]') {
+                isComplete = true;
                 break;
               }
+              if (data === '') continue;
 
               try {
                 const parsed = JSON.parse(data);
@@ -237,19 +272,30 @@ createApp({
                   // 实时显示流式内容
                   this.text = parsed.fullText;
                   this.updateCharCount();
+                  // 强制DOM更新并自动滚动
+                  this.$nextTick(() => {
+                    const textarea = document.querySelector('.main-editor');
+                    if (textarea) {
+                      textarea.scrollTop = textarea.scrollHeight;
+                    }
+                  });
                 } else if (parsed.type === 'complete') {
                   this.text = parsed.data.processed_text;
                   this.updateCharCount();
                   this.showNotification('AI文本处理完成', 'success');
+                  isComplete = true;
                 } else if (parsed.type === 'error') {
                   this.text = originalText; // 恢复原始文本
                   this.showNotification('处理失败: ' + parsed.error, 'error');
+                  isComplete = true;
                 }
               } catch (e) {
-                console.warn('Failed to parse SSE data:', data);
+                console.warn('Failed to parse SSE data:', data, e);
               }
             }
           }
+
+          if (isComplete) break;
         }
       } catch (error) {
         this.text = originalText; // 恢复原始文本
@@ -282,36 +328,6 @@ createApp({
       }
     },
 
-    // 快速预览（传统方式）
-    async generateQuickPreview() {
-      if (!this.canPreview) {
-        this.showNotification('请输入文本并选择音色', 'error');
-        return;
-      }
-
-      const previewText = this.text.substring(0, 100) + (this.text.length > 100 ? '...' : '');
-
-      try {
-        const response = await axios.post('/api/tts/generate', {
-          text: previewText,
-          voiceId: this.selectedVoice,
-          options: {
-            speed: this.speed,
-            pitch: this.pitch,
-            volume: this.volume,
-            emotion: this.selectedEmotion
-          }
-        });
-
-        if (response.data.success) {
-          const audio = new Audio(response.data.data.audioUrl);
-          audio.play();
-          this.showNotification('预览播放中...', 'success');
-        }
-      } catch (error) {
-        this.showNotification('预览失败：' + (error.response?.data?.details || error.message), 'error');
-      }
-    },
 
     // 文本处理
     updateCharCount() {
@@ -408,12 +424,16 @@ createApp({
           volume: this.volume
         });
 
-        if (response.data.success) {
-          const audio = new Audio(response.data.audioUrl);
+        const result = this.handleApiResponse(response);
+        if (result.success) {
+          const audio = new Audio(result.data.audioUrl);
           audio.play();
+        } else {
+          throw new Error(result.msg || '预览失败');
         }
       } catch (error) {
-        this.showNotification('预览失败', 'error');
+        const errorMsg = error.response?.data?.msg || error.message;
+        this.showNotification('预览失败：' + errorMsg, 'error');
       }
     },
 
@@ -562,8 +582,9 @@ createApp({
           }
         });
 
-        if (response.data.success) {
-          this.currentAudio = response.data.data;
+        const result = this.handleApiResponse(response);
+        if (result.success) {
+          this.currentAudio = result.data;
           this.showNotification('配音生成成功！', 'success');
           this.loadProjectAudios();
 
@@ -572,12 +593,12 @@ createApp({
             const audioElement = document.querySelector('.audio-player');
             if (audioElement) audioElement.play();
           }, 500);
+        } else {
+          throw new Error(result.msg || '生成失败');
         }
       } catch (error) {
-        this.showNotification(
-          '生成失败：' + (error.response?.data?.details || error.message),
-          'error'
-        );
+        const errorMsg = error.response?.data?.msg || error.message;
+        this.showNotification('生成失败：' + errorMsg, 'error');
       }
     },
 
@@ -585,9 +606,16 @@ createApp({
     async loadProjectAudios() {
       try {
         const response = await axios.get('/api/audio/list');
-        this.projectAudios = response.data.files || [];
+        const result = this.handleApiResponse(response);
+        if (result.success) {
+          this.projectAudios = result.data.files || [];
+        } else {
+          this.projectAudios = [];
+          this.showNotification('加载音频列表失败: ' + result.msg, 'error');
+        }
       } catch (error) {
-        this.showNotification('加载音频列表失败', 'error');
+        this.projectAudios = [];
+        this.showNotification('加载音频列表失败: ' + error.message, 'error');
       }
     },
 

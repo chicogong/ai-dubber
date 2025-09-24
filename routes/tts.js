@@ -6,13 +6,15 @@ router.get('/voices', (req, res) => {
   try {
     const voices = ttsEngineManager.getAllVoices();
     res.json({
-      success: true,
+      code: 200,
+      msg: '获取音色列表成功',
       data: voices
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
+    res.status(200).json({
+      code: 500,
+      msg: error.message,
+      data: null
     });
   }
 });
@@ -22,16 +24,18 @@ router.post('/generate', async (req, res) => {
   const { speed, pitch, volume, emotion } = options;
 
   if (!text || !voiceId) {
-    return res.status(400).json({
-      success: false,
-      error: 'Text and voiceId are required'
+    return res.status(200).json({
+      code: 400,
+      msg: '文本和音色ID不能为空',
+      data: null
     });
   }
 
   if (text.length > 5000) {
-    return res.status(400).json({
-      success: false,
-      error: 'Text is too long (max 5000 characters)'
+    return res.status(200).json({
+      code: 400,
+      msg: '文本过长（最多5000字符）',
+      data: null
     });
   }
 
@@ -44,15 +48,16 @@ router.post('/generate', async (req, res) => {
       emotion
     });
     res.json({
-      success: true,
+      code: 200,
+      msg: '语音生成成功',
       data: result
     });
   } catch (error) {
     console.error('TTS Generation Error:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to generate audio',
-      details: error.message
+    res.status(200).json({
+      code: 500,
+      msg: '语音生成失败',
+      data: null
     });
   }
 });
@@ -62,9 +67,10 @@ router.post('/stream', async (req, res) => {
   const { speed, pitch, volume, emotion } = options;
 
   if (!text || !voiceId) {
-    return res.status(400).json({
-      success: false,
-      error: 'Text and voiceId are required'
+    return res.status(200).json({
+      code: 400,
+      msg: '文本和音色ID不能为空',
+      data: null
     });
   }
 
@@ -79,10 +85,10 @@ router.post('/stream', async (req, res) => {
   } catch (error) {
     console.error('TTS Stream Error:', error);
     if (!res.headersSent) {
-      res.status(500).json({
-        success: false,
-        error: 'Failed to stream audio',
-        details: error.message
+      res.status(200).json({
+        code: 500,
+        msg: '音频流生成失败',
+        data: null
       });
     }
   }
@@ -92,16 +98,18 @@ router.post('/batch', async (req, res) => {
   const { items } = req.body;
 
   if (!items || !Array.isArray(items) || items.length === 0) {
-    return res.status(400).json({
-      success: false,
-      error: 'Items array is required'
+    return res.status(200).json({
+      code: 400,
+      msg: '批量处理项目不能为空',
+      data: null
     });
   }
 
   if (items.length > 10) {
-    return res.status(400).json({
-      success: false,
-      error: 'Too many items (max 10)'
+    return res.status(200).json({
+      code: 400,
+      msg: '批量项目过多（最多10个）',
+      data: null
     });
   }
 
@@ -112,7 +120,8 @@ router.post('/batch', async (req, res) => {
 
     const results = await ttsEngineManager.batchGenerateTTS(items, progressCallback);
     res.json({
-      success: true,
+      code: 200,
+      msg: '批量处理完成',
       data: {
         total: results.length,
         successful: results.filter(r => r.success).length,
@@ -122,10 +131,10 @@ router.post('/batch', async (req, res) => {
     });
   } catch (error) {
     console.error('Batch TTS Error:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to process batch',
-      details: error.message
+    res.status(200).json({
+      code: 500,
+      msg: '批量处理失败',
+      data: null
     });
   }
 });
