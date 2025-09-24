@@ -51,23 +51,44 @@ class TTSController {
       );
 
       return new Promise((resolve, reject) => {
-        const writer = fs.createWriteStream(outputPath);
+        const audioChunks = [];
 
-        response.data.pipe(writer);
-
-        writer.on('finish', () => {
-          const stats = fs.statSync(outputPath);
-          resolve({
-            success: true,
-            audioUrl: `/audio/${outputFilename}`,
-            filename: outputFilename,
-            requestId: requestId,
-            size: stats.size,
-            duration: this.estimateDuration(stats.size)
-          });
+        response.data.on('data', (chunk) => {
+          audioChunks.push(chunk);
         });
 
-        writer.on('error', reject);
+        response.data.on('end', () => {
+          try {
+            // 合并所有PCM数据
+            const totalAudio = Buffer.concat(audioChunks);
+
+            // 获取采样率
+            const sampleRate = parseInt(response.headers['x-sample-rate'] || '24000');
+
+            // 创建WAV文件头
+            const wavHeader = this.createWAVHeader(totalAudio.length, sampleRate);
+
+            // 合并WAV头和PCM数据
+            const wavFile = Buffer.concat([wavHeader, totalAudio]);
+
+            // 写入文件
+            fs.writeFileSync(outputPath, wavFile);
+
+            const stats = fs.statSync(outputPath);
+            resolve({
+              success: true,
+              audioUrl: `/audio/${outputFilename}`,
+              filename: outputFilename,
+              requestId: requestId,
+              size: stats.size,
+              duration: this.estimateDuration(totalAudio.length, sampleRate)
+            });
+          } catch (error) {
+            reject(error);
+          }
+        });
+
+        response.data.on('error', reject);
       });
     } catch (error) {
       throw new Error(`TTS generation failed: ${error.message}`);
@@ -102,24 +123,40 @@ class TTSController {
       );
 
       // 获取响应头信息
-      const sampleRate = response.headers['x-sample-rate'] || '24000';
+      const sampleRate = parseInt(response.headers['x-sample-rate'] || '24000');
 
       res.set({
         'Content-Type': 'audio/wav',
         'X-Request-Id': requestId,
-        'X-Sample-Rate': sampleRate,
+        'X-Sample-Rate': sampleRate.toString(),
         'Cache-Control': 'no-cache',
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Expose-Headers': 'X-Request-Id,X-Sample-Rate'
       });
 
-      // 流式传输PCM数据
+      // 收集所有PCM数据块
+      const audioChunks = [];
+
       response.data.on('data', (chunk) => {
-        res.write(chunk);
+        audioChunks.push(chunk);
       });
 
       response.data.on('end', () => {
-        res.end();
+        try {
+          // 合并所有音频数据
+          const totalAudio = Buffer.concat(audioChunks);
+
+          // 创建WAV文件头
+          const wavHeader = this.createWAVHeader(totalAudio.length, sampleRate);
+
+          // 发送WAV文件头 + PCM数据
+          res.write(wavHeader);
+          res.write(totalAudio);
+          res.end();
+        } catch (error) {
+          console.error('Error creating WAV file:', error);
+          res.status(500).end();
+        }
       });
 
       response.data.on('error', (error) => {
@@ -132,6 +169,38 @@ class TTSController {
     } catch (error) {
       throw new Error(`TTS streaming failed: ${error.message}`);
     }
+  }
+
+  // 创建WAV文件头
+  createWAVHeader(pcmDataSize, sampleRate = 24000, channels = 1, bitDepth = 16) {
+    const blockAlign = channels * (bitDepth / 8);
+    const byteRate = sampleRate * blockAlign;
+    const wavHeaderSize = 44;
+    const fileSize = pcmDataSize + wavHeaderSize - 8;
+
+    const header = Buffer.alloc(44);
+    let offset = 0;
+
+    // RIFF chunk descriptor
+    header.write('RIFF', offset); offset += 4;
+    header.writeUInt32LE(fileSize, offset); offset += 4;
+    header.write('WAVE', offset); offset += 4;
+
+    // fmt sub-chunk
+    header.write('fmt ', offset); offset += 4;
+    header.writeUInt32LE(16, offset); offset += 4; // Subchunk1Size (16 for PCM)
+    header.writeUInt16LE(1, offset); offset += 2;  // AudioFormat (1 for PCM)
+    header.writeUInt16LE(channels, offset); offset += 2;
+    header.writeUInt32LE(sampleRate, offset); offset += 4;
+    header.writeUInt32LE(byteRate, offset); offset += 4;
+    header.writeUInt16LE(blockAlign, offset); offset += 2;
+    header.writeUInt16LE(bitDepth, offset); offset += 2;
+
+    // data sub-chunk
+    header.write('data', offset); offset += 4;
+    header.writeUInt32LE(pcmDataSize, offset); offset += 4;
+
+    return header;
   }
 
   async batchGenerateTTS(items, progressCallback) {
@@ -170,8 +239,9 @@ class TTSController {
     return this.voiceOptions;
   }
 
-  estimateDuration(fileSize) {
-    return Math.round(fileSize / (24000 * 2) * 10) / 10;
+  estimateDuration(pcmSize, sampleRate = 24000) {
+    // PCM数据大小 / (采样率 * 字节数/样本) = 秒数
+    return Math.round(pcmSize / (sampleRate * 2) * 10) / 10;
   }
 
   delay(ms) {
