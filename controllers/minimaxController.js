@@ -2,7 +2,7 @@ const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
-// 移除logger依赖，使用console直接输出
+const textProcessor = require('./textProcessor');
 
 const MINIMAX_BASE_URL = process.env.MINIMAX_TTS_API_URL || 'https://api.minimaxi.com/v1/t2a_v2';
 const MINIMAX_API_KEY = process.env.MINIMAX_TTS_API_KEY;
@@ -45,6 +45,16 @@ class MiniMaxController {
     const requestId = uuidv4();
     const outputFilename = `minimax_${voiceId.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.mp3`;
     const outputPath = path.join('audio', outputFilename);
+
+    // 智能文本处理（替代SSML）
+    const processOptions = {
+      autoPause: true,
+      processNumbers: true,
+      processDates: true,
+      emphasisMarker: true
+    };
+    text = textProcessor.process(text, processOptions);
+    console.log(`处理后文本: ${text.substring(0, 100)}...`);
 
     console.log(`MiniMax TTS请求开始 - 音色:${voiceId}, 文本长度:${text.length}, 请求ID:${requestId}`);
 
