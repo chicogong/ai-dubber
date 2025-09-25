@@ -1,4 +1,5 @@
 const axios = require('axios');
+const llmController = require('./llmController');
 
 const LLM_BASE_URL = process.env.LLM_BASE_API_URL;
 const LLM_API_KEY = process.env.LLM_API_KEY;
@@ -100,23 +101,19 @@ class LLMStreamController {
   }
 
   /**
-   * 流式处理文本
+   * 流式处理文本 - 使用共享模板
    */
   async streamProcess(text, type, res, options = {}) {
-    const templates = {
-      expand: '请将以下文本扩展为更详细、更丰富的内容，保持原意的同时增加细节描述：\n\n',
-      rewrite: '请用不同的方式重新表达以下文本，保持核心意思不变：\n\n',
-      polish: '请润色以下文本，使其更加流畅、优美和专业：\n\n',
-      simplify: '请简化以下文本，使其更容易理解，去除冗余内容：\n\n',
-      formal: '请将以下文本改写为正式的书面语：\n\n',
-      casual: '请将以下文本改写为轻松的口语化表达：\n\n',
-      emotion: '请为以下文本增加情感色彩，使其更有感染力：\n\n',
-      summary: '请总结以下文本的核心要点：\n\n'
-    };
+    const templates = llmController.templates;
+    const template = templates[type];
 
-    const promptTemplate = templates[type] || templates.expand;
-    const fullPrompt = promptTemplate + text;
+    if (!template) {
+      res.write(`data: {"type":"error","message":"Unsupported processing type: ${type}"}\n\n`);
+      res.end();
+      return;
+    }
 
+    const fullPrompt = template.prompt.replace('{text}', text);
     await this.streamGenerate(fullPrompt, res, options);
   }
 }

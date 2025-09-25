@@ -20,7 +20,7 @@ app.use(express.json());
 app.use(express.static('public'));
 app.use('/audio', express.static('audio'));
 
-
+// 确保目录存在
 if (!fs.existsSync('audio')) {
   fs.mkdirSync('audio');
 }
@@ -64,8 +64,7 @@ app.use(errorHandler);
 app.listen(PORT, () => {
   console.log(`🚀 AI配音平台已启动`);
   console.log(`🌐 访问地址: http://localhost:${PORT}`);
-  console.log(`🎯 默认TTS API: ${process.env.TTS_BASE_URL}`);
-  console.log(`🎯 MiniMax TTS API: ${process.env.MINIMAX_TTS_API_URL}`);
-  console.log(`🤖 LLM API: ${process.env.LLM_BASE_API_URL}`);
+  console.log(`🎯 MiniMax TTS API: ${process.env.MINIMAX_TTS_API_URL || '未配置'}`);
+  console.log(`🤖 LLM API: ${process.env.LLM_BASE_API_URL || '未配置'}`);
   console.log(`📁 音频目录: ${path.join(__dirname, 'audio')}`);
 });

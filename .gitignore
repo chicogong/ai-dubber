@@ -1,11 +1,40 @@
+# Dependencies
 node_modules/
+
+# Environment variables
 .env
+.env.local
+
+# System files
 .DS_Store
-uploads/*
-audio/*
-!uploads/.gitkeep
-!audio/.gitkeep
-*.log
+Thumbs.db
+
+# IDE/Editor files
 .vscode/
-CLAUDE.md 
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/
+
+# Runtime data
+*.pid
+*.lock
+
+# Audio files (generated)
+audio/*
+!audio/.gitkeep
+
+# Upload files (temporary)
+uploads/*
+!uploads/.gitkeep
+
+# Claude Code files
+CLAUDE.md
 .claude/
+
+# Temporary files
+tmp/
+temp/
