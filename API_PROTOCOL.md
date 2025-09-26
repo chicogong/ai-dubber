@@ -1,5 +1,12 @@
 # API通信协议文档
 
+## 重要更新
+
+**音频传输方式变更** (v2.0):
+- TTS接口现在直接返回base64编码的音频数据，无需额外访问文件路径
+- 所有响应统一使用 `code/msg/data` 三字段格式
+- 客户端可直接使用base64数据播放音频，减少网络请求
+
 ## 流式传输支持
 
 为了提升用户体验，系统支持以下流式传输：
@@ -52,8 +59,8 @@
   "msg": "语音生成成功",
   "data": {
     "success": true,
-    "audioUrl": "/audio/minimax_male_qn_qingse_1758724571957.mp3",
-    "filename": "minimax_male_qn_qingse_1758724571957.mp3",
+    "audio": "base64编码的音频数据...",
+    "mimeType": "audio/mpeg",
     "requestId": "uuid",
     "size": 42036,
     "duration": 2.52,
@@ -147,7 +154,7 @@
 #### 1.5 流式生成
 - **POST** `/api/tts/stream`
 - **请求体：** 同生成语音接口
-- **响应：** 音频流（audio/mpeg）
+- **响应：** 音频流（audio/mpeg）直接二进制流传输
 
 #### 1.6 批量生成
 - **POST** `/api/tts/batch`
@@ -172,7 +179,17 @@
     "total": 3,
     "successful": 2,
     "failed": 1,
-    "results": []
+    "results": [
+      {
+        "index": 0,
+        "success": true,
+        "audio": "base64编码的音频数据...",
+        "mimeType": "audio/mpeg",
+        "size": 42036,
+        "duration": 2.52,
+        "text": "第一段文本..."
+      }
+    ]
   }
 }
 ```

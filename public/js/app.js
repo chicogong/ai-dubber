@@ -319,9 +319,19 @@ createApp({
           }
         });
 
-        if (response.data.success) {
-          const audio = new Audio(response.data.data.audioUrl);
-          audio.play();
+        if (response.data.code === 200 && response.data.data) {
+          const audioData = response.data.data;
+          // 支持base64音频数据
+          if (audioData.audio) {
+            const audioBlob = new Blob(
+              [Uint8Array.from(atob(audioData.audio), c => c.charCodeAt(0))],
+              { type: audioData.mimeType || 'audio/mpeg' }
+            );
+            const audioUrl = URL.createObjectURL(audioBlob);
+            const audio = new Audio(audioUrl);
+            audio.play();
+            audio.onended = () => URL.revokeObjectURL(audioUrl);
+          }
         }
       } catch (error) {
         this.showNotification('音色预览失败', 'error');
@@ -425,9 +435,18 @@ createApp({
         });
 
         const result = this.handleApiResponse(response);
-        if (result.success) {
-          const audio = new Audio(result.data.audioUrl);
-          audio.play();
+        if (result.success && result.data) {
+          // 支持base64音频数据
+          if (result.data.audio) {
+            const audioBlob = new Blob(
+              [Uint8Array.from(atob(result.data.audio), c => c.charCodeAt(0))],
+              { type: result.data.mimeType || 'audio/mpeg' }
+            );
+            const audioUrl = URL.createObjectURL(audioBlob);
+            const audio = new Audio(audioUrl);
+            audio.play();
+            audio.onended = () => URL.revokeObjectURL(audioUrl);
+          }
         } else {
           throw new Error(result.msg || '预览失败');
         }
@@ -463,13 +482,25 @@ createApp({
       try {
         const response = await axios.post('/api/tts/batch', { items });
 
-        if (response.data.success) {
-          const data = response.data.data;
+        const result = this.handleApiResponse(response);
+        if (result.success) {
+          const data = result.data;
           this.showNotification(
             `批量处理完成！成功：${data.successful}，失败：${data.failed}`,
             data.failed > 0 ? 'error' : 'success'
           );
-          this.loadProjectAudios();
+          // 批量结果中的音频也需要处理base64
+          if (data.results) {
+            data.results.forEach(item => {
+              if (item.audio && item.success) {
+                const audioBlob = new Blob(
+                  [Uint8Array.from(atob(item.audio), c => c.charCodeAt(0))],
+                  { type: item.mimeType || 'audio/mpeg' }
+                );
+                item.audioUrl = URL.createObjectURL(audioBlob);
+              }
+            });
+          }
         }
       } catch (error) {
         this.showNotification('批量处理失败：' + error.message, 'error');
@@ -583,15 +614,30 @@ createApp({
         });
 
         const result = this.handleApiResponse(response);
-        if (result.success) {
+        if (result.success && result.data) {
+          // 支持base64音频数据
+          if (result.data.audio) {
+            const audioBlob = new Blob(
+              [Uint8Array.from(atob(result.data.audio), c => c.charCodeAt(0))],
+              { type: result.data.mimeType || 'audio/mpeg' }
+            );
+            const audioUrl = URL.createObjectURL(audioBlob);
+            result.data.audioUrl = audioUrl; // 为兼容性添加audioUrl
+          }
           this.currentAudio = result.data;
           this.showNotification('配音生成成功！', 'success');
-          this.loadProjectAudios();
 
           // 自动播放生成的音频
           setTimeout(() => {
-            const audioElement = document.querySelector('.audio-player');
-            if (audioElement) audioElement.play();
+            if (this.currentAudio.audioUrl) {
+              const audio = new Audio(this.currentAudio.audioUrl);
+              audio.play();
+              audio.onended = () => {
+                if (this.currentAudio.audioUrl.startsWith('blob:')) {
+                  URL.revokeObjectURL(this.currentAudio.audioUrl);
+                }
+              };
+            }
           }, 500);
         } else {
           throw new Error(result.msg || '生成失败');
@@ -636,6 +682,34 @@ createApp({
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+    },
+
+    downloadCurrentAudio() {
+      if (!this.currentAudio) return;
+
+      // 如果是base64音频，创建blob并下载
+      if (this.currentAudio.audio) {
+        const byteCharacters = atob(this.currentAudio.audio);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], { type: this.currentAudio.mimeType || 'audio/mpeg' });
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${this.currentAudio.voice_id}_${Date.now()}.mp3`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+      // 兼容旧的文件下载方式
+      else if (this.currentAudio.filename) {
+        this.downloadAudio(this.currentAudio);
+      }
     },
 
     async deleteAudio(audioItem) {

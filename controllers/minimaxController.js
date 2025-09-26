@@ -1,6 +1,4 @@
 const axios = require('axios');
-const fs = require('fs');
-const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 const textProcessor = require('./textProcessor');
 
@@ -43,8 +41,6 @@ class MiniMaxController {
   async generateTTS(text, voiceId, options = {}) {
     const { speed = 1.0, pitch = 0, volume = 1.0, emotion = 'neutral' } = options;
     const requestId = uuidv4();
-    const outputFilename = `minimax_${voiceId.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.mp3`;
-    const outputPath = path.join('audio', outputFilename);
 
     // 智能文本处理（替代SSML）
     const processOptions = {
@@ -95,18 +91,18 @@ class MiniMaxController {
         // MiniMax返回hex编码的音频数据
         const audioHex = response.data.data.audio;
         const audioBuffer = Buffer.from(audioHex, 'hex');
-        fs.writeFileSync(outputPath, audioBuffer);
 
-        const stats = fs.statSync(outputPath);
+        // 转换为base64以便直接传输给客户端
+        const audioBase64 = audioBuffer.toString('base64');
         const extraInfo = response.data.extra_info || {};
 
         return {
           success: true,
-          audioUrl: `/audio/${outputFilename}`,
-          filename: outputFilename,
+          audio: audioBase64,  // 直接返回base64音频数据
+          mimeType: 'audio/mpeg',
           requestId: requestId,
-          size: stats.size,
-          duration: extraInfo.audio_length ? extraInfo.audio_length / 1000 : this.estimateDuration(stats.size),
+          size: audioBuffer.length,
+          duration: extraInfo.audio_length ? extraInfo.audio_length / 1000 : this.estimateDuration(audioBuffer.length),
           provider: 'minimax',
           model: MINIMAX_MODEL,
           voice_id: voiceId,
@@ -241,8 +237,7 @@ class MiniMaxController {
         results.push({
           index: i,
           ...result,
-          text: text.substring(0, 50) + (text.length > 50 ? '...' : ''),
-          provider: 'minimax'
+          text: text.substring(0, 50) + (text.length > 50 ? '...' : '')
         });
 
         if (progressCallback) {
@@ -253,8 +248,7 @@ class MiniMaxController {
           index: i,
           success: false,
           error: error.message,
-          text: text.substring(0, 50) + (text.length > 50 ? '...' : ''),
-          provider: 'minimax'
+          text: text.substring(0, 50) + (text.length > 50 ? '...' : '')
         });
       }
 

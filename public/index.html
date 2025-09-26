@@ -222,12 +222,12 @@
                     <h3><i class="fas fa-volume-up"></i> 音频预览</h3>
                     <div class="audio-preview">
                         <div class="audio-info">
-                            <span class="audio-name">{{ currentAudio.filename }}</span>
-                            <span class="audio-meta">{{ formatFileSize(currentAudio.size) }} • {{ currentAudio.duration }}s</span>
+                            <span class="audio-name">{{ currentAudio.voice_id || '音频预览' }}</span>
+                            <span class="audio-meta">{{ formatFileSize(currentAudio.size) }} • {{ currentAudio.duration ? currentAudio.duration.toFixed(2) : '0.00' }}s</span>
                         </div>
-                        <audio :src="currentAudio.url" controls class="audio-player"></audio>
+                        <audio :src="currentAudio.audioUrl || currentAudio.url" controls class="audio-player"></audio>
                         <div class="audio-actions">
-                            <button @click="downloadAudio(currentAudio)" class="download-btn">
+                            <button @click="downloadCurrentAudio()" class="download-btn">
                                 <i class="fas fa-download"></i> 下载
                             </button>
                         </div>
