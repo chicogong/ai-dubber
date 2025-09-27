@@ -35,6 +35,7 @@ app.use('/api/engines', enginesRoutes);
 app.use('/api/llm', llmRoutes);
 app.use('/api/minimax', minimaxRoutes);
 app.use('/api/editor', editorRoutes);
+app.use('/api/advanced', require('./routes/advanced'));
 
 app.get('/api/health', (req, res) => {
   res.json({
