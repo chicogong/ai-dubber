@@ -139,10 +139,10 @@ curl -X POST http://localhost:3000/api/advanced/generate \
 
 ## 📖 文档
 
-- [API协议文档](./API_PROTOCOL.md) - 完整的接口说明
+- [API协议文档](./docs/API_PROTOCOL.md) - 完整的接口说明
 - [开发指南](./CLAUDE.md) - 架构设计与开发规范
-- [市场调研报告](./MARKET_RESEARCH.md) - 全球AI配音市场分析
-- [开发路线图](./ROADMAP.md) - 产品规划与里程碑
+- [市场调研报告](./docs/MARKET_RESEARCH.md) - 全球AI配音市场分析
+- [开发路线图](./docs/ROADMAP.md) - 产品规划与里程碑
 
 ## 🤝 贡献
 

@@ -4,13 +4,13 @@ const path = require('path');
 const fs = require('fs');
 require('dotenv').config();
 
-const ttsRoutes = require('./routes/tts');
-const audioRoutes = require('./routes/audio');
-const enginesRoutes = require('./routes/engines');
-const llmRoutes = require('./routes/llm');
-const minimaxRoutes = require('./routes/minimax');
-const editorRoutes = require('./routes/editor');
-const { errorHandler } = require('./middleware/errorHandler');
+const ttsRoutes = require('./src/routes/tts');
+const audioRoutes = require('./src/routes/audio');
+const enginesRoutes = require('./src/routes/engines');
+const llmRoutes = require('./src/routes/llm');
+const minimaxRoutes = require('./src/routes/minimax');
+const editorRoutes = require('./src/routes/editor');
+const { errorHandler } = require('./src/middleware/errorHandler');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -35,7 +35,7 @@ app.use('/api/engines', enginesRoutes);
 app.use('/api/llm', llmRoutes);
 app.use('/api/minimax', minimaxRoutes);
 app.use('/api/editor', editorRoutes);
-app.use('/api/advanced', require('./routes/advanced'));
+app.use('/api/advanced', require('./src/routes/advanced'));
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -55,7 +55,7 @@ app.get('/', (req, res) => {
 
 // 404错误处理
 app.use('*', (req, res, next) => {
-  const { AppError } = require('./middleware/errorHandler');
+  const { AppError } = require('./src/middleware/errorHandler');
   next(new AppError(`路径 ${req.originalUrl} 不存在`, 404));
 });
 
