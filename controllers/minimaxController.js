@@ -1,12 +1,32 @@
+/**
+ * @file minimaxController.js
+ * @description MiniMax TTS API integration controller
+ * @version 2.0.0
+ * @author AI Dubber Platform
+ */
+
+// Dependencies
 const axios = require('axios');
 const { v4: uuidv4 } = require('uuid');
 const textProcessor = require('./textProcessor');
 
-const MINIMAX_BASE_URL = process.env.MINIMAX_TTS_API_URL || 'https://api.minimaxi.com/v1/t2a_v2';
-const MINIMAX_API_KEY = process.env.MINIMAX_TTS_API_KEY;
-const MINIMAX_GROUP_ID = process.env.MINIMAX_TTS_GROUP_ID;
-const MINIMAX_MODEL = process.env.MINIMAX_TTS_MODEL || 'speech-01-turbo';
+// Configuration
+const CONFIG = {
+  BASE_URL: process.env.MINIMAX_TTS_API_URL || 'https://api.minimaxi.com/v1/t2a_v2',
+  API_KEY: process.env.MINIMAX_TTS_API_KEY,
+  GROUP_ID: process.env.MINIMAX_TTS_GROUP_ID,
+  MODEL: process.env.MINIMAX_TTS_MODEL || 'speech-01-turbo',
+  AUDIO_SETTINGS: {
+    SAMPLE_RATE: 32000,
+    BITRATE: 128000,
+    FORMAT: 'mp3'
+  }
+};
 
+/**
+ * MiniMax TTS Controller
+ * Handles text-to-speech generation using MiniMax API
+ */
 class MiniMaxController {
   constructor() {
     // 基于文档的完整音色列表
@@ -53,7 +73,7 @@ class MiniMaxController {
 
     try {
       const requestBody = {
-        model: MINIMAX_MODEL,
+        model: CONFIG.MODEL,
         text: text,
         stream: false,
         voice_setting: {
@@ -64,19 +84,19 @@ class MiniMaxController {
           emotion: emotion
         },
         audio_setting: {
-          sample_rate: 32000,
-          bitrate: 128000,
-          format: 'mp3'
+          sample_rate: CONFIG.AUDIO_SETTINGS.SAMPLE_RATE,
+          bitrate: CONFIG.AUDIO_SETTINGS.BITRATE,
+          format: CONFIG.AUDIO_SETTINGS.FORMAT
         }
       };
 
       const response = await axios.post(
-        `${MINIMAX_BASE_URL}?GroupId=${MINIMAX_GROUP_ID}`,
+        `${CONFIG.BASE_URL}?GroupId=${CONFIG.GROUP_ID}`,
         requestBody,
         {
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${MINIMAX_API_KEY}`
+            'Authorization': `Bearer ${CONFIG.API_KEY}`
           },
           timeout: 60000
         }
@@ -110,10 +130,10 @@ class MiniMaxController {
           size: audioSize,
           duration: extraInfo.audio_length ? extraInfo.audio_length / 1000 : this.estimateDuration(audioSize),
           provider: 'minimax',
-          model: MINIMAX_MODEL,
+          model: CONFIG.MODEL,
           voice_id: voiceId,
-          sample_rate: extraInfo.audio_sample_rate || 32000,
-          format: extraInfo.audio_format || 'mp3',
+          sample_rate: extraInfo.audio_sample_rate || CONFIG.AUDIO_SETTINGS.SAMPLE_RATE,
+          format: extraInfo.audio_format || CONFIG.AUDIO_SETTINGS.FORMAT,
           usage_characters: extraInfo.usage_characters || text.length
         };
       }
@@ -133,12 +153,19 @@ class MiniMaxController {
     }
   }
 
+  /**
+   * Stream TTS audio in real-time
+   * @param {string} text - Text to convert
+   * @param {string} voiceId - Voice identifier
+   * @param {Response} res - Express response object
+   * @param {Object} options - Optional parameters
+   */
   async streamTTS(text, voiceId, res, options = {}) {
     const { speed = 1.0, pitch = 0, volume = 1.0, emotion = 'neutral' } = options;
 
     try {
       const requestBody = {
-        model: MINIMAX_MODEL,
+        model: CONFIG.MODEL,
         text: text,
         stream: true,
         language_boost: 'auto',
@@ -150,9 +177,9 @@ class MiniMaxController {
           emotion: emotion
         },
         audio_setting: {
-          sample_rate: 32000,
-          bitrate: 128000,
-          format: 'mp3'
+          sample_rate: CONFIG.AUDIO_SETTINGS.SAMPLE_RATE,
+          bitrate: CONFIG.AUDIO_SETTINGS.BITRATE,
+          format: CONFIG.AUDIO_SETTINGS.FORMAT
         },
         stream_options: {
           exclude_aggregated_audio: false
@@ -160,12 +187,12 @@ class MiniMaxController {
       };
 
       const response = await axios.post(
-        `${MINIMAX_BASE_URL}?GroupId=${MINIMAX_GROUP_ID}`,
+        `${CONFIG.BASE_URL}?GroupId=${CONFIG.GROUP_ID}`,
         requestBody,
         {
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${MINIMAX_API_KEY}`
+            'Authorization': `Bearer ${CONFIG.API_KEY}`
           },
           responseType: 'stream',
           timeout: 60000
@@ -227,6 +254,12 @@ class MiniMaxController {
     }
   }
 
+  /**
+   * Batch generate multiple TTS audios
+   * @param {Array} items - Array of {text, voiceId, options}
+   * @param {Function} progressCallback - Progress callback function
+   * @returns {Promise<Array>} Results array
+   */
   async batchGenerateTTS(items, progressCallback) {
     const results = [];
 
@@ -260,11 +293,18 @@ class MiniMaxController {
     return results;
   }
 
+  /**
+   * Get available voice options
+   * @returns {Array} List of voice options
+   */
   getVoices() {
     return this.voiceOptions;
   }
 
-  // 获取支持的情绪列表
+  /**
+   * Get supported emotion types
+   * @returns {Array} List of emotion options
+   */
   getEmotions() {
     return [
       { id: 'neutral', name: '中性', description: '自然平和的语调' },
@@ -277,13 +317,22 @@ class MiniMaxController {
     ];
   }
 
-  // 获取支持的模型列表
+  /**
+   * Get supported TTS models
+   * @returns {Array} List of model options
+   */
   getModels() {
     return [
       { id: 'speech-01-turbo', name: 'Speech-01-Turbo', description: '快速生成，性能出色' }
     ];
   }
 
+  /**
+   * Estimate audio duration based on file size
+   * @param {number} fileSize - File size in bytes
+   * @param {string} format - Audio format (mp3/pcm)
+   * @returns {number} Estimated duration in seconds
+   */
   estimateDuration(fileSize, format = 'mp3') {
     if (format === 'mp3') {
       // MP3格式: 128kbps = 16KB/s
@@ -293,6 +342,11 @@ class MiniMaxController {
     return Math.round(fileSize / 64000 * 10) / 10;
   }
 
+  /**
+   * Utility: delay execution
+   * @param {number} ms - Milliseconds to delay
+   * @returns {Promise} Promise that resolves after delay
+   */
   delay(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
   }
