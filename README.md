@@ -6,6 +6,13 @@
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D14.0.0-brightgreen)](https://nodejs.org)
 [![API文档](https://img.shields.io/badge/API-文档-blue)](./API_PROTOCOL.md)
 
+## 🆕 最新更新 (v2.0)
+
+- **Base64音频传输** - API现在直接返回base64编码的音频数据，无需文件存储
+- **统一响应格式** - 所有API使用标准的 `code/msg/data` 响应格式
+- **智能编码检测** - 自动识别MiniMax返回的hex或base64编码
+- **优化音频播放** - 前端直接播放base64音频，减少网络请求
+
 ## 快速开始
 
 ```bash
@@ -40,10 +47,22 @@ http://localhost:3000
 ## API示例
 
 ```bash
-# 生成配音
+# 生成配音（返回base64音频）
 curl -X POST http://localhost:3000/api/tts/generate \
   -H "Content-Type: application/json" \
   -d '{"text": "你好", "voiceId": "male-qn-qingse"}'
+
+# 响应示例
+{
+  "code": 200,
+  "msg": "语音生成成功",
+  "data": {
+    "audio": "base64编码的音频数据...",
+    "mimeType": "audio/mpeg",
+    "duration": 1.5,
+    "size": 24000
+  }
+}
 
 # 拼音标注（新功能）
 curl -X POST http://localhost:3000/api/editor/pinyin \

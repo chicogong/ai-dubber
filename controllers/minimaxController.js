@@ -42,7 +42,7 @@ class MiniMaxController {
     const { speed = 1.0, pitch = 0, volume = 1.0, emotion = 'neutral' } = options;
     const requestId = uuidv4();
 
-    // 智能文本处理（替代SSML）
+    // 智能文本处理
     const processOptions = {
       autoPause: true,
       processNumbers: true,
@@ -50,22 +50,17 @@ class MiniMaxController {
       emphasisMarker: true
     };
     text = textProcessor.process(text, processOptions);
-    console.log(`处理后文本: ${text.substring(0, 100)}...`);
-
-    console.log(`MiniMax TTS请求开始 - 音色:${voiceId}, 文本长度:${text.length}, 请求ID:${requestId}`);
 
     try {
       const requestBody = {
         model: MINIMAX_MODEL,
         text: text,
         stream: false,
-        language_boost: 'auto',
-        output_format: 'hex',
         voice_setting: {
           voice_id: voiceId,
           speed: speed,
           vol: volume,
-          pitch: Math.round(pitch * 12), // 将0-2范围映射到-12到12
+          pitch: Math.round(pitch * 12),
           emotion: emotion
         },
         audio_setting: {
@@ -88,12 +83,23 @@ class MiniMaxController {
       );
 
       if (response.data && response.data.data && response.data.data.audio) {
-        // MiniMax返回hex编码的音频数据
-        const audioHex = response.data.data.audio;
-        const audioBuffer = Buffer.from(audioHex, 'hex');
+        // 处理音频数据编码
+        const audioData = response.data.data.audio;
+        let audioBase64;
+        let audioSize;
 
-        // 转换为base64以便直接传输给客户端
-        const audioBase64 = audioBuffer.toString('base64');
+        // 自动检测编码格式
+        if (/^[0-9A-Fa-f]+$/.test(audioData.substring(0, 100))) {
+          // Hex编码，转换为base64
+          const audioBuffer = Buffer.from(audioData, 'hex');
+          audioBase64 = audioBuffer.toString('base64');
+          audioSize = audioBuffer.length;
+        } else {
+          // 已经是base64格式
+          audioBase64 = audioData;
+          audioSize = Math.floor((audioData.length * 3) / 4);
+        }
+
         const extraInfo = response.data.extra_info || {};
 
         return {
@@ -101,8 +107,8 @@ class MiniMaxController {
           audio: audioBase64,  // 直接返回base64音频数据
           mimeType: 'audio/mpeg',
           requestId: requestId,
-          size: audioBuffer.length,
-          duration: extraInfo.audio_length ? extraInfo.audio_length / 1000 : this.estimateDuration(audioBuffer.length),
+          size: audioSize,
+          duration: extraInfo.audio_length ? extraInfo.audio_length / 1000 : this.estimateDuration(audioSize),
           provider: 'minimax',
           model: MINIMAX_MODEL,
           voice_id: voiceId,
@@ -115,9 +121,7 @@ class MiniMaxController {
       throw new Error('No audio data received from MiniMax API');
 
     } catch (error) {
-      console.error('MiniMax TTS Error:', error.response?.data || error.message);
-
-      // 处理具体的API错误
+      // 处理API错误
       if (error.response?.data) {
         const errorData = error.response.data;
         if (errorData.error && errorData.error.message) {
@@ -201,9 +205,6 @@ class MiniMaxController {
               }
             } catch (parseError) {
               // 忽略空行或不完整的JSON
-              if (jsonStr.length > 0) {
-                console.warn('Skipping invalid JSON chunk:', jsonStr.substring(0, 50));
-              }
             }
           }
         }
@@ -284,12 +285,12 @@ class MiniMaxController {
   }
 
   estimateDuration(fileSize, format = 'mp3') {
-    // MP3格式的时长估算 (基于128kbps码率)
     if (format === 'mp3') {
-      return Math.round(fileSize / 16000 * 10) / 10; // 128kbps = 16KB/s
+      // MP3格式: 128kbps = 16KB/s
+      return Math.round(fileSize / 16000 * 10) / 10;
     }
-    // PCM格式的时长估算
-    return Math.round(fileSize / (32000 * 2) * 10) / 10; // 32kHz * 16bit
+    // PCM格式: 32kHz * 16bit = 64KB/s
+    return Math.round(fileSize / 64000 * 10) / 10;
   }
 
   delay(ms) {
