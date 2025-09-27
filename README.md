@@ -4,23 +4,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D14.0.0-brightgreen)](https://nodejs.org)
-[![API文档](https://img.shields.io/badge/API-文档-blue)](./API_PROTOCOL.md)
 
-## 🆕 最新更新
-
-### v2.1 - 高级功能（仿魔音工坊）
-- **10种情感控制** - 原生7种 + 模拟3种
-- **8种声音风格** - 通过参数组合实现
-- **角色模拟** - 调整音高和语速模拟不同年龄
-- **SSML标记** - 部分支持，通过预处理实现
-- **"捏声音"功能** - 文字描述生成声音配置
-
-### v2.0 - 性能优化
-- **Base64音频传输** - API直接返回base64编码的音频数据
-- **统一响应格式** - 所有API使用标准的 `code/msg/data` 响应格式
-- **智能编码检测** - 自动识别MiniMax返回的hex或base64编码
-
-## 快速开始
+## 🚀 快速开始
 
 ```bash
 # 安装
@@ -36,37 +21,77 @@ npm start
 http://localhost:3000
 ```
 
-## 功能对比
+## ✨ 核心功能
 
-### 与魔音工坊对比
+### 基础功能
+- **17种专业音色** - 覆盖男女老少各种风格
+- **10种情感控制** - 原生7种 + 模拟3种（温柔、严肃、俏皮）
+- **8种声音风格** - 叙述、新闻、故事、广告、对话、有声书、播客、演讲
+- **参数精细调节** - 语速、音调、音量自由控制
 
-| 功能 | 魔音工坊 | 本平台 | 实现方式 |
-|------|---------|--------|----------|
-| 声音数量 | 1000+ | 17 | MiniMax预设 |
-| 情感控制 | ✅ 7种 | ✅ 10种 | 原生7种+模拟3种 |
-| 声音克隆 | ✅ 3秒克隆 | ⚠️ 模拟 | 相似音色匹配 |
-| SSML支持 | ✅ 完整 | ⚠️ 部分 | 文本预处理 |
-| 多人对话 | ✅ | ✅ | 分段生成 |
-| 局部调速 | ✅ | ⚠️ 模拟 | 参数组合 |
-| 捏声音 | ✅ | ✅ | 参数优化 |
-| 流式输出 | ✅ | ✅ | SSE流 |
-
-## 主要功能
-
-### 🎯 核心功能
-- 17种专业音色 + 7种情感控制
-- 智能文本处理（自动处理日期、电话、停顿）
-- 文本分段（长文本自动分段）
-- 参数调节（语速、音调、音量）
-
-### 🚀 高级编辑器（竞品分析实现）
-- **拼音标注与多音字纠正** - 智能识别并修正多音字读音
-- **局部语速调整** - 精确控制每个片段的语速
-- **停顿与重音标记** - 通过标记控制语音节奏
+### 高级编辑器
+- **多音字智能纠正** 🏆 - 业界领先的中文处理能力
+- **拼音精准控制** - 解决中文TTS最大痛点
+- **局部语速调节** - 片段级精细控制
 - **多角色对话模式** - 支持多人对话场景配音
-- **智能分句** - 自动识别最佳断句位置
+- **智能文本处理** - 自动处理日期、电话、停顿
 
-## API示例
+### 技术特性
+- **真实流式传输** - SSE/HTTP流，延迟<300ms
+- **LLM文本优化** - DeepSeek v3.1深度集成
+- **Base64音频传输** - 无需文件路径，直接返回音频数据
+- **统一API规范** - RESTful + 标准响应格式
+
+## 📊 竞品对比
+
+| 功能 | 本平台 | 魔音工坊 | ElevenLabs | 科大讯飞 |
+|------|--------|----------|------------|----------|
+| 中文支持 | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐ | ⭐⭐⭐⭐⭐ |
+| 多音字处理 | ✅ 业界领先 | ✅ | ❌ | ✅ |
+| 声音数量 | 17种 | 800+ | 1200+ | 100+ |
+| 情感控制 | 10种 | 7种 | 13种 | 7种 |
+| 声音克隆 | ⚠️ 计划中 | ✅ 20句话 | ✅ 1分钟 | ✅ |
+| 流式传输 | ✅ <300ms | ✅ | ✅ | ✅ |
+| 开源 | ✅ MIT | ❌ | ❌ | ❌ |
+| 定价 | 免费/按量 | ￥289/年 | $5起/月 | 企业定价 |
+
+### 全球主要竞品
+- **国际领先**: ElevenLabs、Murf AI、PlayHT、WellSaid Labs、Speechify、Synthesia、Descript
+- **中国市场**: 魔音工坊、科大讯飞、百度AI、阿里云、腾讯云
+- **日本市场**: VOICEVOX（开源）、CoeFont（¥3300/月）
+
+## 🛠 技术架构
+
+```
+前端 Vue.js 3 → API Gateway → TTS Engine (MiniMax) + LLM (DeepSeek v3.1)
+```
+
+### API路由
+- `/api/tts/*` - 核心TTS操作
+- `/api/advanced/*` - 高级TTS功能（情感、风格、角色）
+- `/api/editor/*` - 声音编辑（拼音、多音字、对话）
+- `/api/llm/*` - 文本处理与优化
+- `/api/audio/*` - 音频文件管理
+
+## 🔧 环境配置
+
+```bash
+# MiniMax TTS
+MINIMAX_TTS_API_URL=https://api.minimaxi.com/v1/t2a_v2
+MINIMAX_TTS_API_KEY=your-key
+MINIMAX_TTS_GROUP_ID=your-group-id
+MINIMAX_TTS_MODEL=speech-01-turbo
+
+# LLM (DeepSeek v3.1)
+LLM_BASE_API_URL=your-endpoint
+LLM_API_KEY=your-key
+LLM_MODEL=deepseek-v3.1
+
+# Server
+PORT=3000
+```
+
+## 📚 API示例
 
 ```bash
 # 生成配音（返回base64音频）
@@ -74,73 +99,58 @@ curl -X POST http://localhost:3000/api/tts/generate \
   -H "Content-Type: application/json" \
   -d '{"text": "你好", "voiceId": "male-qn-qingse"}'
 
-# 响应示例
-{
-  "code": 200,
-  "msg": "语音生成成功",
-  "data": {
-    "audio": "base64编码的音频数据...",
-    "mimeType": "audio/mpeg",
-    "duration": 1.5,
-    "size": 24000
-  }
-}
-
-# 拼音标注（新功能）
-curl -X POST http://localhost:3000/api/editor/pinyin \
+# 高级情感控制
+curl -X POST http://localhost:3000/api/advanced/generate \
   -H "Content-Type: application/json" \
-  -d '{"text": "银行行长"}'
-
-# 多角色对话（新功能）
-curl -X POST http://localhost:3000/api/editor/dialogue \
-  -H "Content-Type: application/json" \
-  -d '{"dialogues": [{"speaker": "male-qn-qingse", "text": "你好", "emotion": "happy"}]}'
+  -d '{
+    "text": "今天天气真好",
+    "voiceId": "female-shaonv",
+    "emotion": "happy",
+    "style": "narration"
+  }'
 ```
 
-## 文本标记
+## 📈 功能支持矩阵
 
-- `{p1}` `{p2}` `{p3}` - 停顿控制
-- `**文字**` - 强调
-- `_文字_` - 轻柔语气
-- `<fast>文字</fast>` - 加速
-- `<slow>文字</slow>` - 减速
+### ✅ 已支持
+- 多音字智能纠正、拼音标注、局部语速调整
+- 停顿标记 `{p1}{p2}{p3}`、强调 `**文字**`
+- 流式传输（音频+文本）、批量处理
+- 8种LLM文本模板、多角色对话
 
-## 竞品优势对比
+### 🚧 开发中
+- 声音克隆（集成第三方服务）
+- 背景音乐混合
+- SSML标准支持
+- WebSocket实时控制
 
-基于2024-2025年市场调研，我们的平台具备以下独特优势：
+### ❌ 不支持
+- 多语言（仅中文）
+- 离线使用
+- 视频口型同步
 
-### ✅ 已实现的差异化功能
-- **多音字智能纠正** - 业界领先的中文处理能力
-- **拼音精准控制** - 解决中文TTS最大痛点
-- **局部语速调节** - 片段级精细控制
-- **真实流式传输** - SSE/流式响应，延迟<300ms
-- **LLM文本优化** - DeepSeek v3.1深度集成
+## 🎯 适用场景
 
-### 🚀 对标国际顶级平台
-- 对标 **ElevenLabs** 的流式传输技术
-- 对标 **魔音工坊** 的多音字处理
-- 对标 **PlayHT** 的低延迟架构
-- 对标 **WellSaid Labs** 的API设计
+- **短视频配音** - 抖音、快手、B站内容创作
+- **有声读物** - 小说、教材、文档朗读
+- **播客制作** - 个人播客、企业播报
+- **教育内容** - 课件配音、语言学习
+- **游戏配音** - 角色对话、旁白解说
 
-详见 [竞品分析报告](./COMPETITOR_ANALYSIS.md)
+## 📖 文档
 
-## 📚 完整文档
+- [API协议文档](./API_PROTOCOL.md) - 完整的接口说明
+- [开发指南](./CLAUDE.md) - 架构设计与开发规范
+- [市场调研报告](./MARKET_RESEARCH.md) - 全球AI配音市场分析
 
-| 文档 | 说明 |
-|------|------|
-| [项目总览](./PROJECT_OVERVIEW.md) | 🆕 系统概览、架构图、技术指标 |
-| [API协议文档](./API_PROTOCOL.md) | RESTful API接口说明、流式传输协议 |
-| [功能支持矩阵](./FEATURE_SUPPORT_MATRIX.md) | 详细的功能支持情况、技术限制说明 |
-| [竞品分析报告](./COMPETITOR_ANALYSIS.md) | 2024-2025市场调研、竞品对比 |
-| [架构设计文档](./CLAUDE.md) | 系统架构、开发指南、部署说明 |
+## 🤝 贡献
 
-## 🚀 快速导航
+欢迎提交Issue和Pull Request！
 
-- **想要快速体验？** → 查看[快速开始](#快速开始)
-- **需要API集成？** → 阅读[API文档](./API_PROTOCOL.md)
-- **了解功能边界？** → 参考[功能矩阵](./FEATURE_SUPPORT_MATRIX.md)
-- **商业化评估？** → 查看[竞品分析](./COMPETITOR_ANALYSIS.md)
+## 📄 License
 
-## License
+MIT License - 可免费商用
 
-MIT
+---
+
+*基于MiniMax TTS API构建 | 最后更新: 2024年9月*

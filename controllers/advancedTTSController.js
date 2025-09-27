@@ -123,7 +123,7 @@ class AdvancedTTSController {
     let currentPosition = 0;
 
     // 解析强调
-    processedText = processedText.replace(patterns.emphasis, (match, content) => {
+    processedText = processedText.replace(patterns.emphasis, (_, content) => {
       segments.push({
         type: 'emphasis',
         content: content,
@@ -133,7 +133,7 @@ class AdvancedTTSController {
     });
 
     // 解析停顿
-    processedText = processedText.replace(patterns.pause, (match, duration) => {
+    processedText = processedText.replace(patterns.pause, (_, duration) => {
       segments.push({
         type: 'pause',
         duration: parseInt(duration),
@@ -143,7 +143,7 @@ class AdvancedTTSController {
     });
 
     // 解析语速
-    processedText = processedText.replace(patterns.speed, (match, rate, content) => {
+    processedText = processedText.replace(patterns.speed, (_, rate, content) => {
       segments.push({
         type: 'speed',
         rate: parseFloat(rate),
@@ -154,7 +154,7 @@ class AdvancedTTSController {
     });
 
     // 解析音高
-    processedText = processedText.replace(patterns.pitch, (match, level, content) => {
+    processedText = processedText.replace(patterns.pitch, (_, level, content) => {
       segments.push({
         type: 'pitch',
         level: parseInt(level),
@@ -165,7 +165,7 @@ class AdvancedTTSController {
     });
 
     // 解析情感
-    processedText = processedText.replace(patterns.emotion, (match, emotionType, content) => {
+    processedText = processedText.replace(patterns.emotion, (_, emotionType, content) => {
       segments.push({
         type: 'emotion',
         emotion: emotionType,
@@ -176,7 +176,7 @@ class AdvancedTTSController {
     });
 
     // 解析悄悄话
-    processedText = processedText.replace(patterns.whisper, (match, content) => {
+    processedText = processedText.replace(patterns.whisper, (_, content) => {
       segments.push({
         type: 'whisper',
         content: content,
@@ -186,7 +186,7 @@ class AdvancedTTSController {
     });
 
     // 解析拼读
-    processedText = processedText.replace(patterns.spell, (match, content) => {
+    processedText = processedText.replace(patterns.spell, (_, content) => {
       segments.push({
         type: 'spell',
         content: content,
@@ -251,8 +251,9 @@ class AdvancedTTSController {
    * @param {string} text - Text to synthesize
    */
   async simulateVoiceCloning(referenceAudio, text) {
+    // referenceAudio将在未来版本中使用
     // 这是一个模拟实现，实际的声音克隆需要更复杂的AI模型
-    console.log('Voice cloning feature - coming soon');
+    console.log('Voice cloning feature - coming soon, reference:', referenceAudio ? 'provided' : 'none');
 
     // 分析参考音频特征（模拟）
     const voiceFeatures = {
